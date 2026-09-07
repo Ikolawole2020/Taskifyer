@@ -100,6 +100,7 @@ function HomePageContent() {
 
   return (
     <div className="min-h-screen bg-[#071033] text-slate-100 font-sans overflow-x-hidden selection:bg-blue-500/30">
+      {loading && <BootLoader />}
       <Navbar />
 
       {/* HERO SECTION */}
