@@ -13,16 +13,23 @@ import { useEffect, useState } from 'react';
 export default function BootLoader() {
   const [pct, setPct] = useState(0);
 
-  // Animate 0 -> 100 over ~1.2s at 60fps (easeOutCubic).
+  // Looping progress: rises to ~92%, briefly holds, then dips and repeats.
+  // Never sits static, and is independent of the real load time so nothing waits on it.
   useEffect(() => {
-    const dur = 1200;
-    const start = performance.now();
     let raf = 0;
+    const t0 = performance.now();
+    const CYCLE = 2400; // ms per full rise
     const tick = (now: number) => {
-      const t = Math.min((now - start) / dur, 1);
-      const eased = 1 - Math.pow(1 - t, 3);
+      const t = ((now - t0) % CYCLE) / CYCLE; // 0..1 repeating
+      // sculpted loop: quick climb, slow drift, reset
+      let eased;
+      if (t < 0.75) {
+        eased = 1 - Math.pow(1 - t / 0.75, 2.2); // ease to ~92%
+      } else {
+        eased = 0.92 - ((t - 0.75) / 0.25) * 0.30; // dip back to ~62%
+      }
       setPct(Math.round(eased * 100));
-      if (t < 1) raf = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
