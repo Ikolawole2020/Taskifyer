@@ -111,4 +111,18 @@ def create_chat_room_for_booking(sender, instance, created, **kwargs):
     if created:
         ChatRoom.objects.create(booking=instance)
 
+
+def booking_is_paid(booking_id) -> bool:
+    """True once the customer's payment for a booking has been confirmed.
+
+    This gates chatting: a customer and provider can only message each other
+    after the customer has paid through the app. Without this, someone could
+    book a provider, grab their contact details in chat, and pay them off
+    platform — which the business wants to prevent.
+    """
+    from payments.models import Payment
+    return Payment.objects.filter(
+        booking_id=booking_id, status=Payment.Status.PAID
+    ).exists()
+
     

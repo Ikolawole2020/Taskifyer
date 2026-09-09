@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Booking, ChatRoom, Message
+from .models import Booking, ChatRoom, Message, booking_is_paid
 from users.models import ProviderProfile
 from users.serializers import UserSerializer, ProviderProfileSerializer
 from services.serializers import ServiceSerializer
@@ -28,6 +28,16 @@ class BookingSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True
     )
+
+    payment_status = serializers.SerializerMethodField()
+    can_chat = serializers.SerializerMethodField()
+
+    def get_payment_status(self, obj):
+        payment = getattr(obj, 'payment', None)
+        return payment.status if payment else 'UNPAID'
+
+    def get_can_chat(self, obj):
+        return booking_is_paid(obj.id)
 
     def validate(self, attrs):
         provider = attrs.get('provider')
@@ -61,11 +71,13 @@ class BookingSerializer(serializers.ModelSerializer):
             'customer_note',
             'provider_note',
             'chat_room',
+            'payment_status',
+            'can_chat',
             'created_at',
             'updated_at',
             'completed_at'
         ]
-        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room']
+        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room', 'payment_status', 'can_chat']
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -78,9 +90,34 @@ class MessageSerializer(serializers.ModelSerializer):
 
 
 class ChatRoomSerializer(serializers.ModelSerializer):
-    messages = MessageSerializer(many=True, read_only=True)
+    messages = serializers.SerializerMethodField()
     booking_title = serializers.ReadOnlyField(source='booking.title')
+    payment_status = serializers.SerializerMethodField()
+    can_chat = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatRoom
-        fields = ['id', 'booking', 'booking_title', 'created_at', 'messages']
+        fields = [
+            'id',
+            'booking',
+            'booking_title',
+            'payment_status',
+            'can_chat',
+            'created_at',
+            'messages',
+        ]
+
+    def get_messages(self, obj):
+        # Messages are never leaked before the customer's payment is confirmed.
+        if not booking_is_paid(obj.booking_id):
+            return []
+        return MessageSerializer(
+            obj.messages.select_related('sender').all(), many=True
+        ).data
+
+    def get_payment_status(self, obj):
+        payment = getattr(obj.booking, 'payment', None)
+        return payment.status if payment else 'UNPAID'
+
+    def get_can_chat(self, obj):
+        return booking_is_paid(obj.booking_id)

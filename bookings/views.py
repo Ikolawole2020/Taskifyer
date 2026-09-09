@@ -1,9 +1,10 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
 from django.db.models import Q
-from .models import Booking, ChatRoom, Message
+from .models import Booking, ChatRoom, Message, booking_is_paid
 from .serializers import BookingSerializer, ChatRoomSerializer, MessageSerializer
 from users.models import Notification
 from core.push import send_push_to_user
@@ -186,11 +187,36 @@ class MessageViewSet(viewsets.ModelViewSet):
     serializer_class = MessageSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _can_access_room(self, room_id):
+        """
+        A user may only read/write a room if they are a participant AND the
+        customer's payment for the booking has been confirmed. This stops
+        customers and providers from taking the conversation (and the booking)
+        off the app before paying through the platform.
+        """
+        if not room_id:
+            return False
+        try:
+            room = ChatRoom.objects.select_related('booking').get(id=room_id)
+        except ChatRoom.DoesNotExist:
+            return False
+        user = self.request.user
+        is_participant = (
+            room.booking.customer_id == user.id
+            or room.booking.provider.user_id == user.id
+        )
+        return is_participant and booking_is_paid(room.booking_id)
+
     def get_queryset(self):
         room_id = self.request.query_params.get('room')
-        if room_id:
-            return Message.objects.filter(room_id=room_id).select_related('sender')
-        return Message.objects.none()
+        if not room_id or not self._can_access_room(room_id):
+            return Message.objects.none()
+        return Message.objects.filter(room_id=room_id).select_related('sender')
 
     def perform_create(self, serializer):
+        room_id = self.request.data.get('room')
+        if not self._can_access_room(room_id):
+            raise PermissionDenied(
+                "Chat is locked until the customer's payment is confirmed."
+            )
         serializer.save(sender=self.request.user)
