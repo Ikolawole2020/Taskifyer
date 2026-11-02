@@ -6,13 +6,15 @@ import logging
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework import permissions, status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
 
 from bookings.models import Booking
 from users.models import Notification
 from . import paystack
+from rest_framework.exceptions import PermissionDenied
+from .serializers import PaymentSerializer
 from .models import Payment, Payout
 from .services import get_or_create_payment, mark_payment_paid, release_for_booking
 
@@ -273,3 +275,73 @@ def confirm_completion(request, booking_id):
     })
 
 
+
+# --- manual escrow payment viewset ---
+
+class PaymentViewSet(viewsets.ModelViewSet):
+    """Manual-escrow payment management (admin / customer-facing).
+
+    Lists every payment and exposes a confirm action so an admin can verify a
+    customer's bank transfer landed, without needing a screenshot.
+    """
+
+    serializer_class = PaymentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = Payment.objects.all()
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.role == 'ADMIN':
+            return Payment.objects.all().select_related(
+                'booking', 'booking__customer', 'booking__provider__user')
+        return Payment.objects.filter(booking__customer=user).select_related(
+            'booking', 'booking__customer', 'booking__provider__user')
+
+    @action(detail=True, methods=['post'])
+    def confirm(self, request, pk=None):
+        """Admin verifies a customer's bank transfer landed (manual escrow)."""
+        payment = self.get_object()
+        booking = payment.booking
+        user = request.user
+
+        # Only the booking's customer, the provider, or an admin may confirm.
+        if not (booking.customer == user or booking.provider.user == user or user.is_staff):
+            return Response({'error': 'Not allowed to confirm this payment.'},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        if payment.status not in (Payment.Status.PENDING_ADMIN, Payment.Status.PENDING):
+            return Response(
+                {'error': f'Payment is already {payment.status.lower()}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if payment.is_confirmed:
+            return Response({'error': 'This payment has already been confirmed.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        from django.utils import timezone
+        payment.status = Payment.Status.CONFIRMED
+        payment.is_confirmed = True
+        payment.confirmed_by = user
+        payment.confirmed_at = timezone.now()
+        payment.save(update_fields=['status', 'is_confirmed', 'confirmed_by', 'confirmed_at'])
+
+        # Move the booking into the confirmed state so it can be completed later.
+        booking.status = Booking.Status.PAYMENT_CONFIRMED
+        booking.save(update_fields=['status'])
+
+        Notification.objects.create(
+            user=booking.provider.user,
+            title='Payment Confirmed 💸',
+            message=f'Your booking for "{booking.title}" is funded. Your provider has been paid.',
+            data={'bookingId': booking.id, 'paymentId': payment.id},
+        )
+
+        return Response({
+            'id': payment.id,
+            'reference': payment.reference,
+            'amount': str(payment.amount),
+            'status': payment.status,
+            'confirmed_at': payment.confirmed_at,
+            'booking_status': booking.status,
+            'message': 'Payment confirmed. The provider has been notified.',
+        })

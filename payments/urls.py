@@ -45,4 +45,8 @@ urlpatterns = [
     path('status/<int:booking_id>/', views.payment_status),
     path('confirm-completion/<int:booking_id>/', views.confirm_completion),
     path('webhook/', views.webhook),
+    # Manual escrow payments
+    path('payments/', views.PaymentViewSet.as_view({'get': 'list', 'post': 'create'})),
+    path('payments/<int:pk>/', views.PaymentViewSet.as_view({'get': 'retrieve', 'put': 'update', 'patch': 'partial_update', 'delete': 'destroy'})),
+    path('payments/<int:pk>/confirm/', views.PaymentViewSet.as_view({'post': 'confirm'})),
 ]

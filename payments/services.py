@@ -28,13 +28,12 @@ def get_or_create_payment(booking) -> Payment:
 
 def mark_payment_paid(payment: Payment, raw: dict | None = None):
     """Called by webhook / verify when charge.success arrives."""
-    if payment.status == Payment.Status.PAID:
+    if payment.status == Payment.Status.CONFIRMED:
         return payment
-    payment.status = Payment.Status.PAID
-    payment.paystack_paid_at = timezone.now()
-    if raw:
-        payment.raw_response = raw
-    payment.save(update_fields=['status', 'paystack_paid_at', 'raw_response'])
+    payment.status = Payment.Status.CONFIRMED
+    payment.is_confirmed = True
+    payment.confirmed_at = timezone.now()
+    payment.save(update_fields=['status', 'is_confirmed', 'confirmed_at'])
     return payment
 
 

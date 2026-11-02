@@ -4,17 +4,22 @@ from django.db.models import Sum
 from config.admin_site import admin_site
 from .models import Payment, Payout
 
-PAY_COLORS = {"PAID": "#16a34a", "PENDING": "#d97706", "FAILED": "#dc2626"}
+PAY_COLORS = {
+    "PENDING": "#d97706",
+    "PENDING_ADMIN": "#2563eb",
+    "CONFIRMED": "#16a34a",
+    "FAILED": "#dc2626",
+}
 PO_COLORS = {"PAID": "#16a34a", "PENDING_RELEASE": "#d97706", "TRANSFER_INITIATED": "#2563eb", "FAILED": "#dc2626"}
 
 
 @admin.register(Payment, site=admin_site)
 class PaymentAdmin(admin.ModelAdmin):
-    list_display = ("reference", "booking", "amount", "status_badge", "paystack_paid_at", "created_at")
-    list_filter = ("status", "created_at")
-    search_fields = ("reference", "booking__title")
+    list_display = ("reference", "booking", "amount", "status_badge", "is_confirmed", "confirmed_at", "created_at")
+    list_filter = ("status", "confirmed_at", "created_at")
+    search_fields = ("reference", "booking__title", "booking__customer__username")
     date_hierarchy = "created_at"
-    readonly_fields = ("reference", "raw_response", "created_at")
+    readonly_fields = ("reference", "created_at")
 
     @admin.display(description="Status")
     def status_badge(self, obj):

@@ -5,6 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
 from django.db.models import Q
 from .models import Booking, ChatRoom, Message, booking_is_paid
+from payments.models import Payment
 from .serializers import BookingSerializer, ChatRoomSerializer, MessageSerializer
 from users.models import Notification
 from core.push import send_push_to_user
@@ -17,44 +18,39 @@ class BookingViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-
         if user.role == 'PROVIDER':
             return Booking.objects.filter(provider__user=user).select_related(
                 'customer', 'provider__user', 'service'
             )
-        
         return Booking.objects.filter(customer=user).select_related(
             'customer', 'provider__user', 'service'
         )
 
     def perform_create(self, serializer):
         booking = serializer.save(customer=self.request.user)
-
-        # Notify the provider about the new booking request
         Notification.objects.create(
             user=booking.provider.user,
             title="New Booking Request",
             message=f"{self.request.user.username} requested your service: {booking.title or booking.service.title}"
         )
-        send_push_to_user(booking.provider.user, "New Booking Request", f"{self.request.user.username} requested your service: {booking.title or booking.service.title}", {"bookingId": booking.id})
+        send_push_to_user(booking.provider.user, "New Booking Request",
+                          f"{self.request.user.username} requested your service: {booking.title or booking.service.title}",
+                          {"bookingId": booking.id})
 
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
         booking = self.get_object()
         if request.user.role != 'PROVIDER' or booking.provider.user != request.user:
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
-        
         booking.status = Booking.Status.ACCEPTED
         booking.save()
-
-        # Notify the customer
         Notification.objects.create(
             user=booking.customer,
             title="Booking Accepted",
             message=f"Your booking for '{booking.title or booking.service.title}' has been accepted."
         )
-        send_push_to_user(booking.customer, "Booking Accepted", f"Your booking '{booking.title or booking.service.title}' has been accepted.", {"bookingId": booking.id})
-
+        send_push_to_user(booking.customer, "Booking Accepted",
+                          f"Your booking for '{booking.title or booking.service.title}' has been accepted.", {"bookingId": booking.id})
         return Response({"message": "Booking accepted", "status": booking.status})
 
     @action(detail=True, methods=['post'])
@@ -62,41 +58,30 @@ class BookingViewSet(viewsets.ModelViewSet):
         booking = self.get_object()
         if request.user.role != 'PROVIDER' or booking.provider.user != request.user:
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
-        
         booking.status = Booking.Status.CANCELLED
         booking.save()
-
-        # Notify the customer
         Notification.objects.create(
             user=booking.customer,
             title="Booking Declined",
             message=f"Your booking for '{booking.title or booking.service.title}' was declined."
         )
-        send_push_to_user(booking.customer, "Booking Declined", f"Your booking '{booking.title or booking.service.title}' was declined.", {"bookingId": booking.id})
-
+        send_push_to_user(booking.customer, "Booking Declined",
+                          f"Your booking for '{booking.title or booking.service.title}' was declined.", {"bookingId": booking.id})
         return Response({"message": "Booking rejected", "status": booking.status})
 
     @action(detail=True, methods=['post'])
     def complete(self, request, pk=None):
-        """
-        Provider marks the job done. Status becomes AWAITING_CONFIRMATION —
-        the customer confirms (or 48h auto-confirm) before payout is released.
-        """
         booking = self.get_object()
         if request.user.role != 'PROVIDER' or booking.provider.user != request.user:
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
-
         if booking.status not in [Booking.Status.ACCEPTED, Booking.Status.IN_PROGRESS]:
             return Response(
-                {"error": f"Cannot complete a booking that is {booking.status.lower()}."},
+                {"error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
         booking.status = Booking.Status.AWAITING_CONFIRMATION
         booking.completed_at = timezone.now()
         booking.save(update_fields=['status', 'completed_at'])
-
-        # Notify the customer to confirm completion
         Notification.objects.create(
             user=booking.customer,
             title="Job Marked Complete",
@@ -105,31 +90,23 @@ class BookingViewSet(viewsets.ModelViewSet):
         )
         from core.push import send_push_to_user
         send_push_to_user(booking.customer, "Confirm Job Completion",
-                          f"Please confirm booking #{booking.id} to release payment.",
-                          {"bookingId": booking.id})
-
-        return Response({"message": "Job marked as done. Awaiting customer confirmation.",
-                         "status": booking.status})
+                          f"Please confirm booking #{booking.id} to release payment.", {"bookingId": booking.id})
+        return Response({"message": "Job marked as done. Awaiting customer confirmation.", "status": booking.status})
 
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
-        """Customer cancels their own booking (only while PENDING or ACCEPTED)."""
         booking = self.get_object()
         if booking.customer != request.user:
             return Response({"error": "Only the customer can cancel this booking."}, status=status.HTTP_403_FORBIDDEN)
-
         if booking.status not in [Booking.Status.PENDING, Booking.Status.ACCEPTED]:
             return Response(
-                {"error": f"Cannot cancel a booking that is {booking.status.lower()}."},
+                {"error": f"Cannot cancel a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot cancel a booking that is {booking.status.lower()}.".format(booking=booking)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
         reason = request.data.get("reason", "")
         booking.status = Booking.Status.CANCELLED
         booking.customer_note = reason or booking.customer_note
         booking.save()
-
-        # Notify the provider
         Notification.objects.create(
             user=booking.provider.user,
             title="Booking Cancelled",
@@ -138,38 +115,74 @@ class BookingViewSet(viewsets.ModelViewSet):
                     + (f" Reason: {reason}" if reason else "")
         )
         send_push_to_user(booking.provider.user, "Booking Cancelled", f"{request.user.username} cancelled booking #{booking.id}.", {"bookingId": booking.id})
-
         return Response({"message": "Booking cancelled", "status": booking.status})
 
     @action(detail=True, methods=['post'])
     def dispute(self, request, pk=None):
-        """Either party can flag an active/completed booking as disputed."""
         booking = self.get_object()
         is_customer = booking.customer == request.user
         is_provider = request.user.role == 'PROVIDER' and booking.provider.user == request.user
         if not (is_customer or is_provider):
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
-
         if booking.status == Booking.Status.DISPUTED:
             return Response({"error": "Booking is already disputed."}, status=status.HTTP_400_BAD_REQUEST)
         if booking.status == Booking.Status.CANCELLED:
             return Response({"error": "Cannot dispute a cancelled booking."}, status=status.HTTP_400_BAD_REQUEST)
-
         reason = request.data.get("reason", "")
         booking.status = Booking.Status.DISPUTED
         booking.save()
-
-        # Notify the other party
         other_user = booking.provider.user if is_customer else booking.customer
         Notification.objects.create(
             user=other_user,
             title="Booking Disputed",
-            message=f"A dispute was opened on booking #{booking.id}"
-                    + (f". Reason: {reason}" if reason else ".")
+            message=f"A dispute was opened on booking #{booking.id}" + (f". Reason: {reason}" if reason else ".")
         )
         send_push_to_user(other_user, "Booking Disputed", f"A dispute was opened on booking #{booking.id}.", {"bookingId": booking.id})
-
         return Response({"message": "Dispute opened. Our team will review it.", "status": booking.status})
+
+    @action(detail=True, methods=['get'])
+    def payment(self, request, pk=None):
+        booking = self.get_object()
+        payment = getattr(booking, 'payment', None)
+        return Response({
+            'payment': payment.status if payment else 'PENDING',
+            'reference': payment.reference if payment else None,
+            'amount': str(payment.amount) if payment else str(booking.price),
+            'is_confirmed': bool(payment and payment.is_confirmed),
+            'status': booking.status,
+            'title': booking.title,
+            'provider': booking.provider.user.username,
+            'customer': booking.customer.username,
+            'service': booking.service.title if booking.service else None,
+            'scheduled_time': booking.scheduled_time,
+            'created_at': booking.created_at,
+        })
+
+    @action(detail=True, methods=['post'])
+    def record_payment(self, request, pk=None):
+        booking = self.get_object()
+        user = request.user
+        if booking.customer != user:
+            return Response({'error': 'Only the customer can record payment.'}, status=status.HTTP_403_FORBIDDEN)
+        payment = getattr(booking, 'payment', None)
+        if not payment:
+            return Response({'error': 'Booking has no payment record.'}, status=status.HTTP_404_NOT_FOUND)
+        if payment.status == Payment.Status.CONFIRMED:
+            return Response({'error': 'Payment already confirmed.'}, status=status.HTTP_400_BAD_REQUEST)
+        if payment.status == Payment.Status.FAILED:
+            return Response({'error': 'This payment could not be completed.'}, status=status.HTTP_400_BAD_REQUEST)
+        payment.status = Payment.Status.PENDING_ADMIN
+        payment.is_confirmed = False
+        payment.save(update_fields=['status', 'is_confirmed'])
+        booking.status = Booking.Status.PAYMENT_PENDING
+        booking.save(update_fields=['status'])
+        return Response({
+            'payment': payment.status,
+            'booking': booking.status,
+            'reference': payment.reference,
+            'amount': str(payment.amount),
+            'message': 'Your payment is recorded. We will confirm it is received.',
+        })
 
 
 class ChatRoomViewSet(viewsets.ModelViewSet):
@@ -190,9 +203,7 @@ class MessageViewSet(viewsets.ModelViewSet):
     def _can_access_room(self, room_id):
         """
         A user may only read/write a room if they are a participant AND the
-        customer's payment for the booking has been confirmed. This stops
-        customers and providers from taking the conversation (and the booking)
-        off the app before paying through the platform.
+        customer's payment for the booking has been confirmed.
         """
         if not room_id:
             return False

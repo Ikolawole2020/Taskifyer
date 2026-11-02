@@ -1,15 +1,16 @@
 from django.db import models
 from bookings.models import Booking
-from users.models import ProviderProfile
+from users.models import ProviderProfile, User
 
 
 class Payment(models.Model):
     """A customer's payment for a booking (held by the platform until release)."""
 
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Pending"
-        PAID = "PAID", "Paid"
-        FAILED = "FAILED", "Failed"
+        PENDING = "PENDING", "Payment Pending"
+        PENDING_ADMIN = "PENDING_ADMIN", "Payment Pending - Admin Confirmation"
+        CONFIRMED = "CONFIRMED", "Payment Confirmed"
+        FAILED = "FAILED", "Payment Failed"
 
     booking = models.OneToOneField(
         Booking, on_delete=models.CASCADE, related_name='payment'
@@ -17,8 +18,12 @@ class Payment(models.Model):
     reference = models.CharField(max_length=100, unique=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
-    paystack_paid_at = models.DateTimeField(blank=True, null=True)
-    raw_response = models.JSONField(blank=True, null=True)
+    # Manual escrow fields
+    is_confirmed = models.BooleanField(default=False)
+    confirmed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='confirmed_payments'
+    )
+    confirmed_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

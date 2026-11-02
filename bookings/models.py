@@ -6,6 +6,8 @@ from services.models import Service
 class Booking(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
+        PAYMENT_PENDING = "PAYMENT_PENDING", "Payment Pending - Awaiting Payment"
+        PAYMENT_CONFIRMED = "PAYMENT_CONFIRMED", "Payment Confirmed"
         ACCEPTED = "ACCEPTED", "Accepted"
         IN_PROGRESS = "IN_PROGRESS", "In Progress"
         AWAITING_CONFIRMATION = "AWAITING_CONFIRMATION", "Awaiting Confirmation"
@@ -122,7 +124,7 @@ def booking_is_paid(booking_id) -> bool:
     """
     from payments.models import Payment
     return Payment.objects.filter(
-        booking_id=booking_id, status=Payment.Status.PAID
+        booking_id=booking_id, status=Payment.Status.CONFIRMED
     ).exists()
 
     
