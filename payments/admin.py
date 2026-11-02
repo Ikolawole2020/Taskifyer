@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Sum
 from config.admin_site import admin_site
-from .models import Payment, Payout
+from .models import Payment, Payout, PlatformPaymentDetails
 
 PAY_COLORS = {
     "PENDING": "#d97706",
@@ -48,3 +48,17 @@ class PayoutAdmin(admin.ModelAdmin):
         except (AttributeError, KeyError):
             pass
         return resp
+
+
+@admin.register(PlatformPaymentDetails, site=admin_site)
+class PlatformPaymentDetailsAdmin(admin.ModelAdmin):
+    list_display = ("bank_name", "account_name", "account_number", "reference_prefix", "is_active", "updated_at")
+    list_filter = ("is_active",)
+    search_fields = ("bank_name", "account_name", "account_number")
+    readonly_fields = ("created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        # Only one active set of details at a time (enforced in model too)
+        if obj.is_active:
+            PlatformPaymentDetails.objects.filter(is_active=True).exclude(pk=obj.pk).update(is_active=False)
+        super().save_model(request, obj, form, change)

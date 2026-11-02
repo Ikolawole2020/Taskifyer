@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Payment
+from .models import Payment, PlatformPaymentDetails
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -31,3 +31,14 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     def get_sender(self, obj):
         return obj.booking.customer.username
+
+
+class PaymentDetailSerializer(serializers.ModelSerializer):
+    """Platform bank account details exposed to customers."""
+
+    class Meta:
+        model = PlatformPaymentDetails
+        fields = [
+            'id', 'bank_name', 'account_name', 'account_number',
+            'reference_prefix', 'is_active', 'created_at', 'updated_at',
+        ]

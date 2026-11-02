@@ -14,8 +14,8 @@ from bookings.models import Booking
 from users.models import Notification
 from . import paystack
 from rest_framework.exceptions import PermissionDenied
-from .serializers import PaymentSerializer
-from .models import Payment, Payout
+from .serializers import PaymentSerializer, PaymentDetailSerializer
+from .models import Payment, Payout, PlatformPaymentDetails
 from .services import get_or_create_payment, mark_payment_paid, release_for_booking
 
 logger = logging.getLogger(__name__)
@@ -345,3 +345,46 @@ class PaymentViewSet(viewsets.ModelViewSet):
             'booking_status': booking.status,
             'message': 'Payment confirmed. The provider has been notified.',
         })
+
+
+# --- platform payment details (admin sets, customers view where to pay) ---
+from rest_framework import generics
+
+class PlatformPaymentDetailListCreate(generics.ListCreateAPIView):
+    """Admin sets the platform bank account customers pay into."""
+
+    serializer_class = PaymentDetailSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return PlatformPaymentDetails.objects.all()
+
+    def perform_create(self, serializer):
+        # Only admins/staff can set payment details
+        if not (self.request.user.is_staff or self.request.user.role == 'ADMIN'):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only admins can set platform payment details.')
+        serializer.save()
+
+class PlatformPaymentDetailUpdate(generics.UpdateAPIView):
+    """Admin updates the platform bank account."""
+
+    serializer_class = PaymentDetailSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    queryset = PlatformPaymentDetails.objects.all()
+    lookup_field = 'pk'
+
+    def perform_update(self, serializer):
+        if not (self.request.user.is_staff or self.request.user.role == 'ADMIN'):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only admins can update platform payment details.')
+        serializer.save()
+
+class ActivePaymentDetail(generics.RetrieveAPIView):
+    """Customers view the active platform bank account to pay into."""
+
+    serializer_class = PaymentDetailSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        return PlatformPaymentDetails.objects.filter(is_active=True).first()

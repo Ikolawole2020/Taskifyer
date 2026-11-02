@@ -60,3 +60,31 @@ class Payout(models.Model):
 
     def __str__(self):
         return f"Payout #{self.id} booking {self.booking_id} -> {self.provider} ({self.status})"
+
+
+class PlatformPaymentDetails(models.Model):
+    """Platform bank account that customers pay into for manual escrow."""
+
+    bank_name = models.CharField(max_length=100)
+    account_name = models.CharField(max_length=150)
+    account_number = models.CharField(max_length=20)
+    reference_prefix = models.CharField(
+        max_length=20,
+        default='BK',
+        help_text="Prefix used in the payment reference given to customers."
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_active', '-created_at']
+
+    def __str__(self):
+        return f"{self.bank_name} — {self.account_number} ({'active' if self.is_active else 'inactive'})"
+
+    def save(self, *args, **kwargs):
+        # Only one active set of details at a time
+        if self.is_active:
+            PlatformPaymentDetails.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
+        super().save(*args, **kwargs)

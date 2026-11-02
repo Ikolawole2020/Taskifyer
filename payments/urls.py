@@ -49,4 +49,8 @@ urlpatterns = [
     path('payments/', views.PaymentViewSet.as_view({'get': 'list', 'post': 'create'})),
     path('payments/<int:pk>/', views.PaymentViewSet.as_view({'get': 'retrieve', 'put': 'update', 'patch': 'partial_update', 'delete': 'destroy'})),
     path('payments/<int:pk>/confirm/', views.PaymentViewSet.as_view({'post': 'confirm'})),
+    # Platform payment details (admin sets, customers view where to pay)
+    path('payment-details/', views.PlatformPaymentDetailListCreate.as_view()),
+    path('payment-details/<int:pk>/', views.PlatformPaymentDetailUpdate.as_view()),
+    path('payment-details/active/', views.ActivePaymentDetail.as_view()),
 ]
