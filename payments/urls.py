@@ -53,4 +53,11 @@ urlpatterns = [
     path('payment-details/', views.PlatformPaymentDetailListCreate.as_view()),
     path('payment-details/<int:pk>/', views.PlatformPaymentDetailUpdate.as_view()),
     path('payment-details/active/', views.ActivePaymentDetail.as_view()),
+    # Frontend-compatible manual + admin endpoints
+    path('confirm-manual/<int:booking_id>/', views.confirm_manual),
+    path('platform-account/', views.platform_account),
+    path('admin/pending-payments/', views.admin_pending_payments),
+    path('admin/pending-disbursals/', views.admin_pending_disbursals),
+    path('admin/confirm-payment/<int:booking_id>/', views.admin_confirm_payment),
+    path('admin/mark-disbursed/<int:booking_id>/', views.admin_mark_disbursed),
 ]

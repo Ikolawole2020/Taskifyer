@@ -345,7 +345,7 @@ export default function ServiceDetailPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Payment is handled securely after job completion.
+                    After booking you will pay via bank transfer. An admin confirms the payment.
                   </p>
                 </div>
 

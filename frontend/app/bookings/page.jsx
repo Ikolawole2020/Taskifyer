@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import API from '@/lib/api';
+import PaymentModal from '@/components/PaymentModal';
 import { getApiErrorMessage } from '@/lib/errors';
 import Navbar from '@/components/Navbar';
 import { getCurrentUser } from '@/lib/auth';
@@ -20,6 +21,8 @@ export default function BookingsPage() {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState({ show: false, message: '', type: '' });
   const [paymentStatuses, setPaymentStatuses] = useState({});
+  const [payModal, setPayModal] = useState({ open: false, bookingId: null, amount: 0 });
+  const [confirming, setConfirming] = useState(false);
 
   // Review State
   const [reviewingId, setReviewingId] = useState(null);
@@ -360,7 +363,7 @@ export default function BookingsPage() {
                     {paymentStatuses[booking.id] !== 'PAID' &&
                       !['CANCELLED', 'DISPUTED'].includes(booking.status) && (
                         <button
-                          onClick={() => startPayment(booking.id)}
+                          onClick={() => startPayment(booking)}
                           disabled={actionLoadingId === booking.id}
                           className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-600/20 disabled:opacity-50"
                         >
@@ -533,6 +536,13 @@ export default function BookingsPage() {
           </div>
         )}
       </main>
+      <PaymentModal
+        open={payModal.open}
+        onClose={() => setPayModal({ open: false, bookingId: null, amount: 0 })}
+        onConfirm={confirmManualPayment}
+        amount={payModal.amount}
+        loading={confirming}
+      />
     </div>
   );
 }

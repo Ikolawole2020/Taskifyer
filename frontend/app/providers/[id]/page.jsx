@@ -197,6 +197,22 @@ export default function ProviderProfilePage() {
                 {provider.city || 'Lagos'}
               </span>
             </div>
+            {provider.latitude && provider.longitude && (
+              <div className="col-span-2 sm:col-span-3 mt-2">
+                <div className="text-[11px] text-slate-400 font-medium mb-2">Precise Location</div>
+                <a
+                  href={`https://www.google.com/maps?q=${provider.latitude},${provider.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl overflow-hidden border border-white/10 bg-slate-950/60 p-4 text-center hover:bg-slate-900 transition"
+                >
+                  <div className="text-sm text-slate-300">
+                    {Number(provider.latitude).toFixed(5)}, {Number(provider.longitude).toFixed(5)}
+                  </div>
+                  <div className="text-blue-400 text-xs mt-1 font-semibold">Open in Google Maps →</div>
+                </a>
+              </div>
+            )}
           </div>
         </section>
 

