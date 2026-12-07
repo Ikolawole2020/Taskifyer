@@ -1,11 +1,25 @@
 from django.db import models
+from django.conf import settings
+
+
+class PushToken(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="core_push_tokens"
+    )
+    token = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'token')
+
+    def __str__(self):
+        return f"{self.user.username} - {self.token[:20]}..."
 
 
 class QueuedPush(models.Model):
-    """
-    Push messages queued for delivery by the external GitHub Actions relay
-    (used when the PythonAnywhere proxy blocks direct exp.host calls).
-    """
     token = models.CharField(max_length=255)
     title = models.CharField(max_length=200)
     body = models.TextField()
@@ -24,4 +38,3 @@ class QueuedPush(models.Model):
 
     def __str__(self):
         return f"QueuedPush #{self.id} -> {self.token[:25]}..."
-
