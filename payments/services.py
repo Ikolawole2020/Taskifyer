@@ -8,7 +8,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from .models import Payment, Payout
-from . import paystack
+from payments.paystack import record_customer_payment, confirm_payment_admin
 from users.models import Notification
 
 PROVIDER_SHARE = Decimal('0.90')

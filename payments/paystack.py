@@ -1,119 +1,86 @@
+"""Manual escrow payment client — no external payment gateway needed.
+
+Customers pay directly into the platform's bank account.
+The admin verifies receipt and confirms the payment in the admin dashboard.
 """
-Paystack API client. ALL calls happen server-side — the secret key never
-leaves Django. Amounts are handled in Naira here and converted to Kobo
-(x100) for Paystack.
-"""
-import requests
-from django.conf import settings
-
-BASE_URL = 'https://api.paystack.co'
 
 
-def _headers():
-    return {
-        'Authorization': f'Bearer {settings.PAYSTACK_SECRET_KEY}',
-        'Content-Type': 'application/json',
-    }
+PAYMENT_PENDING = 'PENDING'
+PAYMENT_PENDING_ADMIN = 'PENDING_ADMIN'
+PAYMENT_CONFIRMED = 'CONFIRMED'
+PAYMENT_FAILED = 'FAILED'
 
 
-def list_banks():
-    """GET /bank — list of Nigerian banks for the provider onboarding UI."""
-    response = requests.get(
-        f'{BASE_URL}/bank', headers=_headers(), params={'currency': 'NGN'}, timeout=15
-    )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Failed to fetch banks'))
-    return [
-        {'name': b['name'], 'code': b['code']}
-        for b in data['data']
-        if b.get('active')
-    ]
+def get_payment_status(payment_id):
+    """Return the status of a payment by ID."""
+    from payments.models import Payment
+    try:
+        payment = Payment.objects.get(pk=payment_id)
+        return payment.status
+    except Payment.DoesNotExist:
+        return 'INVALID'
 
 
-def resolve_account(account_number: str, bank_code: str):
-    """GET /bank/resolve — validates an account number, returns account_name."""
-    response = requests.get(
-        f'{BASE_URL}/bank/resolve',
-        headers=_headers(),
-        params={'account_number': account_number, 'bank_code': bank_code},
-        timeout=15,
-    )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Account resolution failed'))
-    return {'account_name': data['data']['account_name'], 'account_number': account_number}
-
-
-def create_transfer_recipient(name: str, account_number: str, bank_code: str):
-    """POST /transferrecipient — creates the payout destination for a provider."""
-    response = requests.post(
-        f'{BASE_URL}/transferrecipient',
-        headers=_headers(),
-        json={
-            'type': 'nuban',
-            'name': name,
-            'account_number': account_number,
-            'bank_code': bank_code,
-            'currency': 'NGN',
-        },
-        timeout=20,
-    )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Failed to create transfer recipient'))
-    return data['data']['recipient_code']
-
-
-def initialize_transaction(email: str, amount_naira, reference: str, callback_url=None):
-    """
-    POST /transaction/initialize — customer pays 100% to the PLATFORM account
-    (escrow). The provider's 90% share is released later via /transfer only
-    after job confirmation (or the 48-hour auto-confirmation).
-    """
-    payload = {
-        'email': email,
-        'amount': int(amount_naira * 100),  # kobo
-        'reference': reference,
-        'currency': 'NGN',
-    }
-    if callback_url:
-        payload['callback_url'] = callback_url
-    response = requests.post(
-        f'{BASE_URL}/transaction/initialize', headers=_headers(), json=payload, timeout=20
-    )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Payment initialization failed'))
-    return data['data']  # { authorization_url, access_code, reference }
-
-
-def verify_transaction(reference: str):
-    """GET /transaction/verify/:reference — fallback confirmation."""
-    response = requests.get(
-        f'{BASE_URL}/transaction/verify/{reference}', headers=_headers(), timeout=15
-    )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Verification failed'))
-    return data['data']
-
-
-def initiate_transfer(amount_naira, recipient_code: str, reference: str, reason: str = ''):
-    """POST /transfer — releases the provider's 90% share from platform balance."""
-    response = requests.post(
-        f'{BASE_URL}/transfer',
-        headers=_headers(),
-        json={
-            'source': 'balance',
-            'amount': int(amount_naira * 100),  # kobo
-            'recipient': recipient_code,
-            'reason': reason or 'BookNfix job payout',
+def record_customer_payment(booking_id, amount, reference):
+    """Customer records that they've paid into the platform account."""
+    from payments.models import Payment
+    from bookings.models import Booking
+    from django.utils import timezone
+    
+    booking = Booking.objects.get(pk=booking_id)
+    payment, created = Payment.objects.get_or_create(
+        booking=booking,
+        defaults={
             'reference': reference,
-        },
-        timeout=20,
+            'amount': amount,
+            'status': PAYMENT_PENDING,
+        }
     )
-    data = response.json()
-    if not data.get('status'):
-        raise Exception(data.get('message', 'Transfer failed'))
-    return data['data']  # { transfer_code, ... }
+    
+    if not created:
+        payment.status = PAYMENT_PENDING
+        payment.reference = reference
+        payment.save(update_fields=['status', 'reference'])
+    
+    booking.status = 'PAYMENT_PENDING'
+    booking.save(update_fields=['status'])
+    
+    return {
+        'payment_id': payment.id,
+        'status': payment.status,
+        'reference': payment.reference,
+        'amount': str(payment.amount),
+    }
+
+
+def confirm_payment_admin(payment_id, admin_user_id):
+    """Admin confirms that the payment has been received in the platform account."""
+    from payments.models import Payment
+    from django.utils import timezone
+    
+    try:
+        payment = Payment.objects.get(pk=payment_id)
+    except Payment.DoesNotExist:
+        return {'status': 'INVALID', 'error': 'Payment not found'}
+    
+    if payment.status not in (PAYMENT_PENDING, PAYMENT_PENDING_ADMIN):
+        return {'status': payment.status, 'error': 'Payment not in pending state'}
+    
+    payment.status = PAYMENT_CONFIRMED
+    payment.is_confirmed = True
+    payment.confirmed_by_id = admin_user_id
+    payment.confirmed_at = timezone.now()
+    payment.save(update_fields=['status', 'is_confirmed', 'confirmed_by', 'confirmed_at'])
+    
+    # Update booking status
+    from bookings.models import Booking
+    booking = booking_set=Payment.objects.filter(pk=payment_id).first().booking
+    booking.status = 'PAYMENT_CONFIRMED'
+    booking.save(update_fields=['status'])
+    
+    return {
+        'status': payment.status,
+        'reference': payment.reference,
+        'confirmed_at': payment.confirmed_at,
+        'booking_status': booking.status,
+    }

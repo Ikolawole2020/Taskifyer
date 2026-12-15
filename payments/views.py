@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from bookings.models import Booking
 from users.models import Notification
 from . import paystack
+# manual escrow client
+from payments.paystack import record_customer_payment, confirm_payment_admin
 from rest_framework.exceptions import PermissionDenied
 from .serializers import PaymentSerializer, PaymentDetailSerializer
 from .models import Payment, Payout, PlatformPaymentDetails
@@ -125,11 +127,10 @@ def initialize(request, booking_id):
     payment = get_or_create_payment(booking)
     callback_url = f'{settings.SITE_URL}/api/payments/callback/?ref={payment.reference}'
     try:
-        data = paystack.initialize_transaction(
-            email=request.user.email,
-            amount_naira=booking.price,
-            reference=payment.reference,
-            callback_url=callback_url,
+        data = record_customer_payment(
+            booking_id=booking.id,
+            amount=booking.price,
+            reference=payment.reference
         )
     except Exception as e:
         return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -153,7 +154,7 @@ def payment_status(request, booking_id):
     if payment and payment.status == Payment.Status.PENDING:
         # Fallback: webhook may have missed — ask Paystack directly
         try:
-            data = paystack.verify_transaction(payment.reference)
+            status = get_payment_status(payment.id)
             if data.get('status') == 'success':
                 mark_payment_paid(payment, data)
         except Exception:
@@ -196,12 +197,14 @@ def webhook(request):
         reference = data.get('reference')
         payment = Payment.objects.filter(reference=reference).select_related('booking').first()
         if payment:
-            mark_payment_paid(payment, data)
-            Notification.objects.create(
-                user=payment.booking.customer,
-                title='Payment Confirmed',
-                message=f'Your payment for booking #{payment.booking_id} was received.'
-            )
+            result = confirm_payment_admin(payment.id, request.user.id)
+            if result.get('status') == 'CONFIRMED':
+                mark_payment_paid(payment)
+                Notification.objects.create(
+                    user=payment.booking.customer,
+                    title='Payment Confirmed',
+                    message=f'Your payment for booking #{payment.booking_id} was received.'
+                )
 
     elif event_type in ('transfer.success', 'transfer.failed', 'transfer.reversed'):
         transfer_code = data.get('transfer_code')
