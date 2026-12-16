@@ -19,8 +19,14 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
+    '.vercel.app',
     '.pythonanywhere.com',
+    'taskifyer-snowy.vercel.app',
 ]
+
+# SECURITY - only set if not debug
+if not DEBUG:
+    ALLOWED_HOSTS += [os.environ.get('ALLOWED_HOST', '')].strip('.').split('.']
 
 # Application definition
 INSTALLED_APPS = [
@@ -83,6 +89,13 @@ DATABASES = {
     }
 }
 
+# Use PostgreSQL in production
+if not DEBUG:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.config(conn_max=50, conn_health_checks=True, ssl_require=True)
+    }
+
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -109,13 +122,14 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Custom user model
 AUTH_USER_MODEL = 'users.User'
 
-# CORS (update Vercel URL later)
+# CORS configuration
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    "http://taskifyer-snowy.vercel.app"
+    "http://taskifyer-snowy.vercel.app",
+    "https://taskifyer-snowy.vercel.app",
 ]
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 
 # REST Framework
@@ -149,7 +163,6 @@ EMAILJS_PUBLIC_KEY = '7rLQNKYr45GlbZ1ED'
 #in of EmailJS dashboard (EmailJS → Email Templates → Create New):
 #   subject e.g. "New provider signup: {{provider_name}}"
 #   body   e.g. "A new provider registered:\nName: {{provider_name}}\nEmail: {{provider_email}}\nPlease log in to the admin panel and verify them."
-# then paste its template_xxx id here.
 EMAILJS_ADMIN_TEMPLATE_ID = 'template_epi7q0f'
 
 # Recipient of the "new provider" admin notification above.

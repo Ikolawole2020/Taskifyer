@@ -1,17 +1,17 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://taskify.pythonanywhere.com/api';
+
 const API = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api',
+  baseURL: API_BASE,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 // Backend origin for media files (profile pictures, portfolio, etc.)
-export const MEDIA_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api'
-).replace(/\/api\/?$/, '');
+export const MEDIA_BASE = API_BASE.replace(/\/api\/?$/, '') + '/media';
 
 /**
  * Resolve a possibly-relative media path from the API into an absolute URL.
@@ -22,7 +22,6 @@ export function getMediaUrl(path) {
   if (/^https?:\/\//i.test(path)) return path;
   return MEDIA_BASE + String(path).replace(/^(?!\/)/, '/');
 }
-
 
 // Automatically add token to every request if it exists
 API.interceptors.request.use((config) => {

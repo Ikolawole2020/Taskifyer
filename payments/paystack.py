@@ -74,7 +74,7 @@ def confirm_payment_admin(payment_id, admin_user_id):
     
     # Update booking status
     from bookings.models import Booking
-    booking = booking_set=Payment.objects.filter(pk=payment_id).first().booking
+    booking =Payment.objects.filter(pk=payment_id).first().booking
     booking.status = 'PAYMENT_CONFIRMED'
     booking.save(update_fields=['status'])
     
