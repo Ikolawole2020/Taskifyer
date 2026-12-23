@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import API from '@/lib/api';
-import PaymentModal from '@/components/PaymentModal';
 import { getApiErrorMessage } from '@/lib/errors';
-import Navbar from '@/components/Navbar';
 import { getCurrentUser } from '@/lib/auth';
+import NavbarV2 from '@/components/NavbarV2';
+import PaymentModalV2 from '@/components/PaymentModalV2';
 import ChatBox from '@/components/ChatBox';
+import { cn, formatCurrency, formatDate, getStatusConfig, StatusBadge, Badge } from '@/components/ui';
 
 export default function BookingsPage() {
   const router = useRouter();
@@ -16,15 +17,11 @@ export default function BookingsPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
-
-  // Action State
   const [actionLoadingId, setActionLoadingId] = useState(null);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [paymentStatuses, setPaymentStatuses] = useState({});
-  const [payModal, setPayModal] = useState({ open: false, bookingId: null, amount: 0 });
+  const [payModal, setPayModal] = useState({ open: false, bookingId: null, amount: 0, platformAccount: null, reference: null, instructions: null });
   const [confirming, setConfirming] = useState(false);
-
-  // Review State
   const [reviewingId, setReviewingId] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -34,21 +31,16 @@ export default function BookingsPage() {
     const init = async () => {
       try {
         const currentUser = await getCurrentUser();
-        if (!currentUser) {
-          router.push('/login');
-          return;
-        }
+        if (!currentUser) { router.push('/login'); return; }
         setUser(currentUser);
 
         const res = await API.get('/bookings/');
         setBookings(res.data || []);
 
-        // Fetch payment status for each booking (customer-facing)
         const list = res.data || [];
         const entries = await Promise.all(
           list.map((b) =>
-            API
-              .get(`/payments/status/${b.id}/`)
+            API.get(`/payments/status/${b.id}/`)
               .then((r) => [b.id, r.data.payment_status])
               .catch(() => [b.id, null])
           )
@@ -61,7 +53,6 @@ export default function BookingsPage() {
         setLoading(false);
       }
     };
-
     init();
   }, [router]);
 
@@ -73,11 +64,9 @@ export default function BookingsPage() {
   const handleAction = async (bookingId, action) => {
     setActionLoadingId(bookingId);
     try {
-      // Completion confirmation lives under the payments app
-      const endpoint =
-        action === 'confirm-completion'
-          ? `/payments/confirm-completion/${bookingId}/`
-          : `/bookings/${bookingId}/${action}/`;
+      const endpoint = action === 'confirm-completion'
+        ? `/payments/confirm-completion/${bookingId}/`
+        : `/bookings/${bookingId}/${action}/`;
       await API.post(endpoint);
 
       const successMessages = {
@@ -91,8 +80,6 @@ export default function BookingsPage() {
 
       const res = await API.get('/bookings/');
       setBookings(res.data || []);
-
-      // Refresh payment statuses too
       const entries = await Promise.all(
         (res.data || []).map((b) =>
           API.get(`/payments/status/${b.id}/`)
@@ -101,7 +88,6 @@ export default function BookingsPage() {
         )
       );
       setPaymentStatuses(Object.fromEntries(entries));
-
       showToast(successMessages[action] || 'Done!', 'success');
     } catch (error) {
       showToast(getApiErrorMessage(error, `Failed to ${action.replace('-', ' ')} booking`), 'error');
@@ -110,14 +96,14 @@ export default function BookingsPage() {
     }
   };
 
-  const startPayment = async (bookingId) => {
-    setActionLoadingId(bookingId);
+  const startPayment = async (booking) => {
+    setActionLoadingId(booking.id);
     try {
-      const res = await API.post(`/payments/initialize/${bookingId}/`);
+      const res = await API.post(`/payments/initialize/${booking.id}/`);
       if (res.data?.platform_account) {
         setPayModal({
           open: true,
-          bookingId,
+          bookingId: booking.id,
           amount: res.data.amount,
           platformAccount: res.data.platform_account,
           reference: res.data.payment_reference,
@@ -137,8 +123,7 @@ export default function BookingsPage() {
     try {
       await API.post(`/payments/confirm-manual/${bookingId}/`);
       showToast('Payment submitted for admin verification!', 'success');
-      setPayModal({ open: false, bookingId: null, amount: 0 });
-      // Refresh booking and payment status
+      setPayModal({ open: false, bookingId: null, amount: 0, platformAccount: null, reference: null, instructions: null });
       const res = await API.get('/bookings/');
       setBookings(res.data || []);
       const entries = await Promise.all(
@@ -160,16 +145,11 @@ export default function BookingsPage() {
   const handleSubmitReview = async (bookingId) => {
     setSubmittingReview(true);
     try {
-      await API.post('/reviews/', {
-        booking: bookingId,
-        rating: Number(rating),
-        comment: comment.trim(),
-      });
+      await API.post('/reviews/', { booking: bookingId, rating: Number(rating), comment: comment.trim() });
       showToast('Thank you! Your review has been published.', 'success');
       setReviewingId(null);
       setRating(5);
       setComment('');
-      
       const res = await API.get('/bookings/');
       setBookings(res.data || []);
     } catch (error) {
@@ -181,143 +161,85 @@ export default function BookingsPage() {
     }
   };
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'PENDING':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            Pending Approval
-          </span>
-        );
-      case 'ACCEPTED':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-            In Progress
-          </span>
-        );
-      case 'AWAITING_CONFIRMATION':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
-            Awaiting Confirmation
-          </span>
-        );
-      case 'DISPUTED':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20 flex items-center gap-1.5">
-            ⚠️ Disputed
-          </span>
-        );
-      case 'COMPLETED':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            Completed
-          </span>
-        );
-      case 'CANCELLED':
-      case 'REJECTED':
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-            {status}
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-            {status}
-          </span>
-        );
-    }
-  };
-
   const filteredBookings = bookings.filter((booking) => {
     if (activeTab === 'ALL') return true;
     return booking.status === activeTab;
   });
 
-  return (
-    <div className="min-h-screen bg-[#071033] text-slate-100 font-sans selection:bg-blue-500/30">
-      <Navbar />
+  const tabs = ['ALL', 'PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
 
-      {/* Floating Notification Toast */}
+  return (
+    <div className="min-h-screen bg-[var(--color-neutral-950)] text-[var(--color-text-primary)] font-sans selection:bg-[var(--color-brand-primary)]/30">
+      <NavbarV2 />
+
+      {/* Toast */}
       {toast.show && (
-        <div className="fixed top-20 right-4 z-50 animate-in slide-in-from-top-2">
+        <div className="fixed top-24 right-4 z-[600] animate-in slide-in-from-right-4 fade-in duration-300">
           <div
-            className={`px-4 py-3 rounded-xl border backdrop-blur-xl shadow-2xl text-sm font-medium flex items-center gap-3 ${
+            className={cn(
+              'px-4 py-3 rounded-xl border backdrop-blur-xl shadow-2xl text-sm font-medium flex items-center gap-3',
               toast.type === 'error'
-                ? 'bg-rose-950/80 border-rose-500/40 text-rose-200'
-                : 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
-            }`}
+                ? 'bg-[var(--color-error-light)] border-[var(--color-error)]/40 text-[var(--color-error)]'
+                : 'bg-[var(--color-success-light)] border-[var(--color-success)]/40 text-[var(--color-success)]'
+            )}
+            role="alert"
+            aria-live="polite"
           >
-            <span>{toast.type === 'error' ? '⚠️' : '✓'}</span>
+            <span>{toast.type === 'error' ? '⚠' : '✓'}</span>
             <span>{toast.message}</span>
           </div>
         </div>
       )}
 
-      {/* Glow Backdrop Effects */}
-      <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-blue-600/10 blur-[130px] pointer-events-none rounded-full" />
+      {/* Background Glow */}
+      <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-[var(--color-brand-primary)]/10 blur-[130px] pointer-events-none rounded-full" />
 
       <main className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-20">
-        
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-white/10 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-[var(--color-surface-border)] pb-6">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white">
-              My Bookings
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Manage your upcoming appointments and track past completed jobs.
-            </p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-[var(--color-text-primary)]">My Bookings</h1>
+            <p className="text-sm text-[var(--color-text-muted)] mt-1">Manage your upcoming appointments and track past completed jobs.</p>
           </div>
-
           {user && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 border border-white/10 text-xs font-medium text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-blue-400" />
-              Role: <strong className="text-white capitalize">{user.role?.toLowerCase()}</strong>
-            </div>
+            <Badge variant="primary" size="sm" className="gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[var(--color-brand-primary)]" />
+              Role: <strong className="text-[var(--color-text-primary)] capitalize">{user.role?.toLowerCase()}</strong>
+            </Badge>
           )}
         </div>
 
-        {/* Tab Filter Navigation */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-white/5 scrollbar-none">
-          {['ALL', 'PENDING', 'ACCEPTED', 'COMPLETED', 'CANCELLED'].map((tab) => (
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 border-b border-[var(--color-surface-border)] scrollbar-hide">
+          {tabs.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 ${
+              className={cn(
+                'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200',
                 activeTab === tab
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/25'
-                  : 'bg-slate-900/60 text-slate-400 border border-white/5 hover:bg-slate-800 hover:text-slate-200'
-              }`}
+                  ? 'bg-[var(--color-brand-primary)] text-white shadow-lg shadow-[var(--color-brand-primary)]/25'
+                  : 'bg-[var(--color-surface-secondary)] text-[var(--color-text-muted)] border border-[var(--color-surface-border)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'
+              )}
             >
               {tab === 'ALL' ? 'All Bookings' : tab.charAt(0) + tab.slice(1).toLowerCase()}
             </button>
           ))}
         </div>
 
-        {/* Main Content Area */}
+        {/* Content */}
         {loading ? (
           <div className="space-y-4">
             {[...Array(3)].map((_, i) => (
-              <div
-                key={i}
-                className="h-44 bg-slate-900/50 rounded-2xl border border-white/5 animate-pulse"
-              />
+              <div key={i} className="h-44 bg-[var(--color-surface-secondary)] rounded-2xl border border-[var(--color-surface-border)] animate-pulse" />
             ))}
           </div>
         ) : filteredBookings.length === 0 ? (
-          <div className="bg-slate-900/40 border border-white/10 rounded-3xl p-12 text-center backdrop-blur-xl space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-slate-800 border border-white/10 text-slate-400 flex items-center justify-center mx-auto text-2xl font-bold">
-              📅
-            </div>
+          <div className="bg-[var(--color-surface-secondary)]/40 border border-[var(--color-surface-border)] rounded-3xl p-12 text-center backdrop-blur-xl space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--color-surface-tertiary)] border border-[var(--color-surface-border)] text-[var(--color-text-muted)] flex items-center justify-center mx-auto text-2xl font-bold">📅</div>
             <div>
-              <h3 className="text-lg font-bold text-white">No bookings found</h3>
-              <p className="text-sm text-slate-400 mt-1">
+              <h3 className="text-lg font-bold text-[var(--color-text-primary)]">No bookings found</h3>
+              <p className="text-sm text-[var(--color-text-muted)] mt-1">
                 {activeTab === 'ALL'
                   ? "You haven't placed or received any service bookings yet."
                   : `There are currently no bookings with status "${activeTab.toLowerCase()}".`}
@@ -326,7 +248,7 @@ export default function BookingsPage() {
             {user?.role === 'CUSTOMER' && (
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl text-sm font-semibold transition shadow-lg shadow-blue-600/25"
+                className="inline-flex items-center gap-2 bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)] text-white px-6 py-3 rounded-xl text-sm font-semibold transition shadow-lg shadow-[var(--color-brand-primary)]/25"
               >
                 Browse Services →
               </Link>
@@ -337,231 +259,152 @@ export default function BookingsPage() {
             {filteredBookings.map((booking) => (
               <div
                 key={booking.id}
-                className="group relative bg-slate-900/60 border border-white/10 rounded-2xl p-6 backdrop-blur-xl transition duration-300 hover:border-blue-500/30 hover:bg-slate-900/80 shadow-xl"
+                className="group relative bg-[var(--color-surface-secondary)]/60 border border-[var(--color-surface-border)] rounded-2xl p-6 backdrop-blur-xl transition-all duration-300 hover:border-[var(--color-brand-primary)]/30 hover:bg-[var(--color-surface-secondary)]/80 shadow-xl"
               >
                 {/* Header Row */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-white/5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[var(--color-surface-border)]">
                   <div className="space-y-1">
-                    <h2 className="text-xl font-bold text-white group-hover:text-blue-300 transition-colors">
+                    <h2 className="text-xl font-bold text-[var(--color-text-primary)] group-hover:text-[var(--color-brand-primary)] transition-colors">
                       {booking.title || booking.service?.title || 'Service Booking'}
                     </h2>
-                    <p className="text-xs text-slate-400 flex items-center gap-2">
-                      <span>🗓️ {booking.scheduled_date || 'Date TBD'}</span>
+                    <p className="text-xs text-[var(--color-text-muted)] flex items-center gap-2">
+                      <span>🗓️ {formatDate(booking.scheduled_date)}</span>
                       <span>•</span>
                       <span>⏰ {booking.scheduled_time || 'Time TBD'}</span>
                     </p>
                   </div>
-                  <div>{getStatusBadge(booking.status)}</div>
+                  <StatusBadge status={booking.status} size="md" />
                 </div>
 
                 {/* Details Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 text-sm">
                   <div className="space-y-1">
-                    <span className="text-xs text-slate-500 font-medium uppercase tracking-wider block">
-                      Service Address
-                    </span>
-                    <p className="text-slate-300 font-medium">
-                      {booking.address || 'Standard Location'}, {booking.city || 'Lagos'}
-                    </p>
+                    <span className="text-xs text-[var(--color-text-muted)] font-medium uppercase tracking-wider block">Service Address</span>
+                    <p className="text-[var(--color-text-secondary)] font-medium">{booking.address || 'Standard Location'}, {booking.city || 'Lagos'}</p>
                   </div>
-
                   <div className="space-y-1 sm:text-right">
-                    <span className="text-xs text-slate-500 font-medium uppercase tracking-wider block">
-                      Agreed Price
-                    </span>
-                    <p className="text-lg font-bold text-emerald-400">
-                      ₦{Number(booking.price || 0).toLocaleString()}
-                    </p>
+                    <span className="text-xs text-[var(--color-text-muted)] font-medium uppercase tracking-wider block">Agreed Price</span>
+                    <p className="text-lg font-bold text-[var(--color-success)]">{formatCurrency(booking.price)}</p>
                   </div>
                 </div>
 
                 {/* Customer Note */}
                 {booking.customer_note && (
-                  <div className="bg-slate-950/60 border border-white/5 rounded-xl p-3.5 mb-4 text-xs text-slate-300 space-y-1">
-                    <span className="font-semibold text-blue-400 block">Customer Note:</span>
+                  <div className="bg-[var(--color-neutral-950)]/60 border border-[var(--color-surface-border)] rounded-xl p-3.5 mb-4 text-xs text-[var(--color-text-secondary)] space-y-1">
+                    <span className="font-semibold text-[var(--color-brand-primary)] block">Customer Note:</span>
                     <p className="italic">"{booking.customer_note}"</p>
                   </div>
                 )}
 
-                {/* CHAT BOX INTEGRATION */}
+                {/* Chat Box */}
                 {booking.chat_room && (
-                  <div className="my-4">
-                    <ChatBox roomId={booking.chat_room} />
-                  </div>
+                  <div className="my-4"><ChatBox roomId={booking.chat_room} /></div>
                 )}
 
-                {/* CUSTOMER ACTIONS: Pay / Confirm / Cancel / Dispute */}
+                {/* Customer Actions */}
                 {user?.role !== 'PROVIDER' && (
-                  <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/5">
-                    {/* Pay Now */}
-                    {paymentStatuses[booking.id] !== 'PAID' &&
-                      !['CANCELLED', 'DISPUTED'].includes(booking.status) && (
-                        <button
-                          onClick={() => startPayment(booking)}
-                          disabled={actionLoadingId === booking.id}
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-600/20 disabled:opacity-50"
-                        >
-                          {actionLoadingId === booking.id
-                            ? 'Opening...'
-                            : `Pay Now — ₦${Number(booking.price || 0).toLocaleString()}`}
-                        </button>
-                      )}
+                  <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[var(--color-surface-border)]">
+                    {paymentStatuses[booking.id] !== 'PAID' && !['CANCELLED', 'DISPUTED'].includes(booking.status) && (
+                      <Button
+                        onClick={() => startPayment(booking)}
+                        disabled={actionLoadingId === booking.id}
+                        size="sm"
+                        leftIcon="💳"
+                        className="shadow-lg shadow-[var(--color-success)]/20"
+                      >
+                        {actionLoadingId === booking.id ? 'Opening...' : `Pay Now — ${formatCurrency(booking.price)}`}
+                      </Button>
+                    )}
                     {paymentStatuses[booking.id] === 'PAID' && (
-                      <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
-                        ✓ Paid (escrow held)
-                      </span>
+                      <Badge variant="success" size="sm" dot>
+                        <span>Paid (Escrow Held)</span>
+                      </Badge>
                     )}
 
-                    {/* Confirm Completion */}
                     {booking.status === 'AWAITING_CONFIRMATION' && (
-                      <button
+                      <Button
                         onClick={() => handleAction(booking.id, 'confirm-completion')}
                         disabled={actionLoadingId === booking.id}
-                        className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition disabled:opacity-50"
+                        size="sm"
+                        variant="secondary"
+                        leftIcon="✓"
                       >
                         Confirm Completion — Release Payment
-                      </button>
+                      </Button>
                     )}
 
-                    {/* Cancel */}
                     {['PENDING', 'ACCEPTED'].includes(booking.status) && (
-                      <button
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              'Are you sure you want to cancel this booking?'
-                            )
-                          ) {
-                            handleAction(booking.id, 'cancel');
-                          }
-                        }}
+                      <Button
+                        onClick={() => { if (window.confirm('Are you sure you want to cancel this booking?')) handleAction(booking.id, 'cancel'); }}
                         disabled={actionLoadingId === booking.id}
-                        className="bg-slate-800 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition disabled:opacity-50"
+                        size="sm"
+                        variant="ghost"
+                        className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10 border-[var(--color-error)]/20"
                       >
                         Cancel Booking
-                      </button>
+                      </Button>
                     )}
 
-                    {/* Dispute */}
                     {!['CANCELLED', 'DISPUTED'].includes(booking.status) && (
-                      <button
+                      <Button
                         onClick={() => handleAction(booking.id, 'dispute')}
                         disabled={actionLoadingId === booking.id}
-                        className="text-xs font-semibold text-amber-400 hover:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-4 py-2 rounded-xl transition disabled:opacity-50"
+                        size="sm"
+                        variant="outline"
+                        className="text-[var(--color-warning)] hover:bg-[var(--color-warning)]/10 border-[var(--color-warning)]/20"
                       >
-                        ⚠ Report an Issue
-                      </button>
+                        Report an Issue
+                      </Button>
                     )}
                   </div>
                 )}
 
-                {/* PROVIDER ACTIONS */}
+                {/* Provider Actions */}
                 {user?.role === 'PROVIDER' && booking.status === 'PENDING' && (
-                  <div className="flex items-center gap-3 pt-3 border-t border-white/5">
-                    <button
-                      onClick={() => handleAction(booking.id, 'accept')}
-                      disabled={actionLoadingId === booking.id}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-600/20 disabled:opacity-50"
-                    >
+                  <div className="flex items-center gap-3 pt-3 border-t border-[var(--color-surface-border)]">
+                    <Button onClick={() => handleAction(booking.id, 'accept')} disabled={actionLoadingId === booking.id} size="sm" variant="success" leftIcon="✓">
                       {actionLoadingId === booking.id ? 'Accepting...' : 'Accept Booking'}
-                    </button>
-                    <button
-                      onClick={() => handleAction(booking.id, 'reject')}
-                      disabled={actionLoadingId === booking.id}
-                      className="bg-slate-800 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition disabled:opacity-50"
-                    >
+                    </Button>
+                    <Button onClick={() => handleAction(booking.id, 'reject')} disabled={actionLoadingId === booking.id} size="sm" variant="ghost" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10 border-[var(--color-error)]/20">
                       {actionLoadingId === booking.id ? 'Rejecting...' : 'Decline'}
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {user?.role === 'PROVIDER' && booking.status === 'ACCEPTED' && (
-                  <div className="pt-3 border-t border-white/5">
-                    <button
-                      onClick={() => handleAction(booking.id, 'complete')}
-                      disabled={actionLoadingId === booking.id}
-                      className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition shadow-lg shadow-blue-600/20 disabled:opacity-50"
-                    >
+                  <div className="pt-3 border-t border-[var(--color-surface-border)]">
+                    <Button onClick={() => handleAction(booking.id, 'complete')} disabled={actionLoadingId === booking.id} size="sm" variant="secondary" leftIcon="✓" className="shadow-lg shadow-[var(--color-brand-secondary)]/20">
                       {actionLoadingId === booking.id ? 'Updating...' : 'Mark as Completed'}
-                    </button>
+                    </Button>
                   </div>
                 )}
 
-                {/* CUSTOMER REVIEW SECTION */}
+                {/* Review Section */}
                 {user?.role === 'CUSTOMER' && booking.status === 'COMPLETED' && (
-                  <div className="mt-2 pt-4 border-t border-white/5">
+                  <div className="mt-2 pt-4 border-t border-[var(--color-surface-border)]">
                     {reviewingId === booking.id ? (
-                      <div className="bg-slate-950/80 border border-white/10 rounded-2xl p-5 space-y-4">
-                        <h4 className="font-bold text-white text-sm">
-                          Leave a Review & Rating
-                        </h4>
-
-                        {/* Interactive Star Picker */}
+                      <div className="bg-[var(--color-neutral-950)]/80 border border-[var(--color-surface-border)] rounded-2xl p-5 space-y-4">
+                        <h4 className="font-bold text-[var(--color-text-primary)] text-sm">Leave a Review & Rating</h4>
                         <div className="space-y-1">
-                          <label className="block text-xs font-medium text-slate-400">
-                            Rating
-                          </label>
+                          <label className="block text-xs font-medium text-[var(--color-text-muted)]">Rating</label>
                           <div className="flex items-center gap-1.5">
                             {[1, 2, 3, 4, 5].map((star) => (
-                              <button
-                                key={star}
-                                type="button"
-                                onClick={() => setRating(star)}
-                                className={`text-2xl transition ${
-                                  star <= rating ? 'text-amber-400 scale-110' : 'text-slate-700'
-                                }`}
-                              >
-                                ★
-                              </button>
+                              <button key={star} type="button" onClick={() => setRating(star)} className={cn('text-2xl transition', star <= rating ? 'text-[var(--color-warning)] scale-110' : 'text-[var(--color-surface-border)]')}>★</button>
                             ))}
-                            <span className="text-xs text-slate-400 font-semibold ml-2">
-                              {rating} / 5 Stars
-                            </span>
+                            <span className="text-xs text-[var(--color-text-muted)] font-semibold ml-2">{rating} / 5 Stars</span>
                           </div>
                         </div>
-
-                        {/* Comment Input */}
                         <div className="space-y-1">
-                          <label className="block text-xs font-medium text-slate-400">
-                            Comment (optional)
-                          </label>
-                          <textarea
-                            value={comment}
-                            onChange={(e) => setComment(e.target.value)}
-                            rows={3}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
-                            placeholder="How was your experience with this artisan?"
-                          />
+                          <label className="block text-xs font-medium text-[var(--color-text-muted)]">Comment (optional)</label>
+                          <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} className="w-full bg-[var(--color-surface-primary)] border border-[var(--color-surface-border)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-primary)] transition" placeholder="How was your experience with this artisan?" />
                         </div>
-
-                        {/* Buttons */}
                         <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => handleSubmitReview(booking.id)}
-                            disabled={submittingReview}
-                            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-xl text-xs font-semibold transition disabled:opacity-50"
-                          >
-                            {submittingReview ? 'Submitting...' : 'Submit Review'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setReviewingId(null);
-                              setComment('');
-                              setRating(5);
-                            }}
-                            className="text-xs text-slate-400 hover:text-white transition"
-                          >
-                            Cancel
-                          </button>
+                          <Button onClick={() => handleSubmitReview(booking.id)} disabled={submittingReview} size="sm">{submittingReview ? 'Submitting...' : 'Submit Review'}</Button>
+                          <Button onClick={() => { setReviewingId(null); setComment(''); setRating(5); }} variant="ghost" size="sm">Cancel</Button>
                         </div>
                       </div>
                     ) : (
-                      <button
-                        onClick={() => setReviewingId(booking.id)}
-                        className="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-500/10 border border-blue-500/20 px-4 py-2 rounded-xl transition"
-                      >
-                        <span>★</span> Leave a Review
-                      </button>
+                      <Button onClick={() => setReviewingId(booking.id)} variant="outline" size="sm" leftIcon="★" className="text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/10 border-[var(--color-brand-primary)]/20">Leave a Review</Button>
                     )}
                   </div>
                 )}
@@ -570,9 +413,10 @@ export default function BookingsPage() {
           </div>
         )}
       </main>
-      <PaymentModal
+
+      <PaymentModalV2
         open={payModal.open}
-        onClose={() => setPayModal({ open: false, bookingId: null, amount: 0 })}
+        onClose={() => setPayModal({ open: false, bookingId: null, amount: 0, platformAccount: null, reference: null, instructions: null })}
         onConfirm={handleManualPaymentConfirm}
         amount={payModal.amount}
         loading={confirming}
