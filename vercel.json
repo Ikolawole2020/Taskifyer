@@ -5,11 +5,7 @@
       "destination": "http://127.0.0.1:8000/api/$1"
     }
   ],
-  "functions": {
-    "api/**/*.js": {
-      "runtime": "nodejs20"
-    }
-  },
+  "functions": {},
   "headers": [
     {
       "source": "/api/(.*)",
