@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
 from django.db.models import Q
-from .models import Booking, ChatRoom, Message, booking_is_paid
+from .models import Booking, ChatRoom, Message, ProviderLocation, booking_is_paid, booking_chat_allowed
 from payments.models import Payment
 from .serializers import BookingSerializer, ChatRoomSerializer, MessageSerializer
 from users.models import Notification
@@ -76,12 +76,17 @@ class BookingViewSet(viewsets.ModelViewSet):
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
         if booking.status not in [Booking.Status.ACCEPTED, Booking.Status.IN_PROGRESS]:
             return Response(
-                {"error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking)},
+                {"error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot cancel a booking that is {booking.status.lower()}.".format(booking=booking)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         booking.status = Booking.Status.AWAITING_CONFIRMATION
         booking.completed_at = timezone.now()
-        booking.save(update_fields=['status', 'completed_at'])
+        booking.provider_confirmed_at = timezone.now()
+        booking.save(update_fields=['status', 'completed_at', 'provider_confirmed_at'])
+        
+        # Stop provider location sharing when job is marked complete
+        ProviderLocation.objects.filter(booking=booking).update(is_sharing=False)
+        
         Notification.objects.create(
             user=booking.customer,
             title="Job Marked Complete",
@@ -91,6 +96,17 @@ class BookingViewSet(viewsets.ModelViewSet):
         from core.push import send_push_to_user
         send_push_to_user(booking.customer, "Confirm Job Completion",
                           f"Please confirm booking #{booking.id} to release payment.", {"bookingId": booking.id})
+        
+        # Notify admin that provider has confirmed completion
+        from users.models import User
+        admins = User.objects.filter(role='ADMIN')
+        for admin in admins:
+            Notification.objects.create(
+                user=admin,
+                title="Provider Confirmed Completion",
+                message=f"Provider {request.user.username} marked booking #{booking.id} as complete. Awaiting customer confirmation."
+            )
+        
         return Response({"message": "Job marked as done. Awaiting customer confirmation.", "status": booking.status})
 
     @action(detail=True, methods=['post'])
@@ -203,7 +219,7 @@ class MessageViewSet(viewsets.ModelViewSet):
     def _can_access_room(self, room_id):
         """
         A user may only read/write a room if they are a participant AND the
-        customer's payment for the booking has been confirmed.
+        customer's payment for the booking has been confirmed AND the job is not completed.
         """
         if not room_id:
             return False
@@ -216,7 +232,7 @@ class MessageViewSet(viewsets.ModelViewSet):
             room.booking.customer_id == user.id
             or room.booking.provider.user_id == user.id
         )
-        return is_participant and booking_is_paid(room.booking_id)
+        return is_participant and booking_chat_allowed(room.booking_id)
 
     def get_queryset(self):
         room_id = self.request.query_params.get('room')
@@ -231,3 +247,148 @@ class MessageViewSet(viewsets.ModelViewSet):
                 "Chat is locked until the customer's payment is confirmed."
             )
         serializer.save(sender=self.request.user)
+
+
+# --- Provider Location Tracking Views ---
+
+class ProviderLocationViewSet(viewsets.ModelViewSet):
+    """Provider shares live location; customer views it."""
+    serializer_class = None  # We'll use custom responses
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ['get', 'post', 'patch']
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == 'PROVIDER':
+            return ProviderLocation.objects.filter(
+                provider__user=user
+            ).select_related('booking', 'booking__customer', 'provider__user')
+        # Customer sees location for their bookings
+        return ProviderLocation.objects.filter(
+            booking__customer=user,
+            is_sharing=True
+        ).select_related('booking', 'booking__customer', 'provider__user')
+
+    @action(detail=False, methods=['post'], url_path='update')
+    def update_location(self, request):
+        """Provider updates their live location for a booking."""
+        user = request.user
+        if user.role != 'PROVIDER':
+            return Response({'error': 'Only providers can update location.'}, status=status.HTTP_403_FORBIDDEN)
+        
+        provider = getattr(user, 'provider_profile', None)
+        if not provider:
+            return Response({'error': 'Provider profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        booking_id = request.data.get('booking_id')
+        latitude = request.data.get('latitude')
+        longitude = request.data.get('longitude')
+        accuracy = request.data.get('accuracy')
+        is_sharing = request.data.get('is_sharing', True)
+        
+        if not booking_id or latitude is None or longitude is None:
+            return Response({'error': 'booking_id, latitude, and longitude are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            booking = Booking.objects.get(id=booking_id, provider=provider)
+        except Booking.DoesNotExist:
+            return Response({'error': 'Booking not found or not assigned to you.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Only allow location sharing when booking is IN_PROGRESS
+        if booking.status != Booking.Status.IN_PROGRESS:
+            return Response({'error': 'Location can only be shared when job is in progress.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Update or create location record
+        location, created = ProviderLocation.objects.update_or_create(
+            booking=booking,
+            provider=provider,
+            defaults={
+                'latitude': latitude,
+                'longitude': longitude,
+                'accuracy': accuracy,
+                'is_sharing': is_sharing,
+            }
+        )
+        
+        return Response({
+            'id': location.id,
+            'booking_id': booking.id,
+            'latitude': str(location.latitude),
+            'longitude': str(location.longitude),
+            'accuracy': location.accuracy,
+            'is_sharing': location.is_sharing,
+            'updated_at': location.updated_at,
+            'message': 'Location updated successfully.' if not created else 'Location sharing started.'
+        })
+
+    @action(detail=False, methods=['get'], url_path='current')
+    def current_location(self, request):
+        """Get current provider location for a booking (customer view)."""
+        user = request.user
+        booking_id = request.query_params.get('booking_id')
+        
+        if not booking_id:
+            return Response({'error': 'booking_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            booking = Booking.objects.get(id=booking_id)
+        except Booking.DoesNotExist:
+            return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Check access - customer or provider of this booking
+        is_customer = booking.customer == user
+        is_provider = user.role == 'PROVIDER' and booking.provider.user == user
+        is_admin = user.is_staff or user.role == 'ADMIN'
+        
+        if not (is_customer or is_provider or is_admin):
+            return Response({'error': 'Not authorized to view this location.'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Get latest location
+        location = ProviderLocation.objects.filter(
+            booking=booking,
+            is_sharing=True
+        ).first()
+        
+        if not location:
+            return Response({
+                'location': None,
+                'message': 'Provider is not currently sharing location.'
+            })
+        
+        return Response({
+            'location': {
+                'latitude': float(location.latitude),
+                'longitude': float(location.longitude),
+                'accuracy': location.accuracy,
+                'updated_at': location.updated_at,
+            },
+            'provider': {
+                'name': location.provider.user.username,
+                'phone': location.provider.user.phone_number,
+            },
+            'booking_status': booking.status,
+        })
+
+    @action(detail=False, methods=['post'], url_path='stop')
+    def stop_sharing(self, request):
+        """Provider stops sharing location."""
+        user = request.user
+        if user.role != 'PROVIDER':
+            return Response({'error': 'Only providers can stop location sharing.'}, status=status.HTTP_403_FORBIDDEN)
+        
+        provider = getattr(user, 'provider_profile', None)
+        if not provider:
+            return Response({'error': 'Provider profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        booking_id = request.data.get('booking_id')
+        if not booking_id:
+            return Response({'error': 'booking_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            booking = Booking.objects.get(id=booking_id, provider=provider)
+        except Booking.DoesNotExist:
+            return Response({'error': 'Booking not found or not assigned to you.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        ProviderLocation.objects.filter(booking=booking, provider=provider).update(is_sharing=False)
+        
+        return Response({'message': 'Location sharing stopped.'})

@@ -23,7 +23,7 @@ const SECTIONS = [
     title: '3. Payments & Platform Fee',
     body: [
       '**Platform fee:** BookNfix charges **10% of the total value of each successfully rendered service**. The remaining 90% is paid out to the provider.',
-      'Payment is processed via Paystack at booking time; a booking is confirmed once paid. Funds are held until the job is confirmed completed (Section 5). The 10% fee is retained per completed transaction.',
+      'Payment is made via bank transfer to the platform account at booking time; a booking is confirmed once the admin verifies payment. Funds are held in escrow until the job is confirmed completed (Section 5). The 10% fee is retained per completed transaction.',
     ],
   },
   {

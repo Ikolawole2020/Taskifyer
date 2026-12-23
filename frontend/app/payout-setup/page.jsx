@@ -138,7 +138,7 @@ export default function PayoutSetupPage() {
         </button>
 
         <p className="mt-4 text-[11px] text-slate-500 text-center">
-          Your account is verified with Paystack before linking. We only store the last 4 digits.
+          Admin will verify your account details before processing payouts. We only store the last 4 digits.
         </p>
       </main>
     </div>

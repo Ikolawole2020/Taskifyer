@@ -12,11 +12,11 @@ const FAQS = [
   },
   {
     q: 'How do I pay for a service?',
-    a: 'After booking, pay securely through Paystack (card, transfer, or USSD). Your money is only released to the provider after the job is confirmed completed.',
+    a: 'After booking, you will receive the platform bank account details. Make a bank transfer to that account using the reference provided, then tap "I Have Sent the Money" in the app. An admin will verify and confirm your payment.',
   },
   {
     q: 'When does the provider get paid?',
-    a: 'Once the provider marks the job complete and you confirm it. If you don\u2019t respond within 48 hours, it auto-confirms and the provider is paid.',
+    a: 'Once the provider marks the job complete and you confirm it. If you don\u2019t respond within 48 hours, it auto-confirms. Admin then manually transfers the provider\'s share to their bank account.',
   },
   {
     q: 'How do I become a provider?',
@@ -32,7 +32,7 @@ const FAQS = [
   },
   {
     q: 'Is my payment information safe?',
-    a: 'Yes — payments run through Paystack (PCI-DSS compliant). We never store your card details.',
+    a: 'Yes — payments are made via bank transfer directly to our platform account. We never store your card details.',
   },
 ];
 

@@ -3,6 +3,36 @@ from users.models import User, ProviderProfile, CustomerProfile
 from services.models import Service
 
 
+class ProviderLocation(models.Model):
+    """Tracks provider's live location during a booking (when IN_PROGRESS)."""
+    
+    booking = models.ForeignKey(
+        'Booking',
+        on_delete=models.CASCADE,
+        related_name='provider_locations'
+    )
+    provider = models.ForeignKey(
+        ProviderProfile,
+        on_delete=models.CASCADE,
+        related_name='location_updates'
+    )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    accuracy = models.FloatField(null=True, blank=True, help_text="GPS accuracy in meters")
+    is_sharing = models.BooleanField(default=True, help_text="Whether provider is actively sharing location")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['booking', 'provider', 'is_sharing']),
+        ]
+
+    def __str__(self):
+        return f"Location for booking #{self.booking_id} by {self.provider.user.username}"
+
+
 class Booking(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
@@ -59,6 +89,7 @@ class Booking(models.Model):
     customer_note = models.TextField(blank=True, null=True)
     provider_note = models.TextField(blank=True, null=True)
     customer_confirmed_at = models.DateTimeField(blank=True, null=True)
+    provider_confirmed_at = models.DateTimeField(blank=True, null=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -126,5 +157,34 @@ def booking_is_paid(booking_id) -> bool:
     return Payment.objects.filter(
         booking_id=booking_id, status=Payment.Status.CONFIRMED
     ).exists()
+
+
+def booking_chat_allowed(booking_id) -> bool:
+    """
+    Check if chat is allowed for a booking.
+    Chat is allowed when:
+    1. Payment is confirmed (booking_is_paid)
+    2. Booking is NOT completed (both customer and provider haven't confirmed completion)
+    """
+    from payments.models import Payment
+    from bookings.models import Booking
+    
+    # Check payment confirmed
+    payment_confirmed = Payment.objects.filter(
+        booking_id=booking_id, status=Payment.Status.CONFIRMED
+    ).exists()
+    
+    if not payment_confirmed:
+        return False
+    
+    # Check if job is completed (both parties confirmed)
+    try:
+        booking = Booking.objects.get(id=booking_id)
+        if booking.status == Booking.Status.COMPLETED:
+            return False
+    except Booking.DoesNotExist:
+        return False
+    
+    return True
 
     

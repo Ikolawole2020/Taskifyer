@@ -114,11 +114,45 @@ export default function BookingsPage() {
     setActionLoadingId(bookingId);
     try {
       const res = await API.post(`/payments/initialize/${bookingId}/`);
-      if (res.data?.authorization_url) {
-        window.location.href = res.data.authorization_url;
+      if (res.data?.platform_account) {
+        setPayModal({
+          open: true,
+          bookingId,
+          amount: res.data.amount,
+          platformAccount: res.data.platform_account,
+          reference: res.data.payment_reference,
+          instructions: res.data.instructions,
+        });
       }
     } catch (error) {
       showToast(getApiErrorMessage(error, 'Could not start payment.'), 'error');
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleManualPaymentConfirm = async () => {
+    const { bookingId } = payModal;
+    if (!bookingId) return;
+    setConfirming(true);
+    try {
+      await API.post(`/payments/confirm-manual/${bookingId}/`);
+      showToast('Payment submitted for admin verification!', 'success');
+      setPayModal({ open: false, bookingId: null, amount: 0 });
+      // Refresh booking and payment status
+      const res = await API.get('/bookings/');
+      setBookings(res.data || []);
+      const entries = await Promise.all(
+        (res.data || []).map((b) =>
+          API.get(`/payments/status/${b.id}/`)
+            .then((r) => [b.id, r.data.payment_status])
+            .catch(() => [b.id, null])
+        )
+      );
+      setPaymentStatuses(Object.fromEntries(entries));
+    } catch (error) {
+      showToast(getApiErrorMessage(error, 'Failed to submit payment confirmation.'), 'error');
+    } finally {
+      setConfirming(false);
       setActionLoadingId(null);
     }
   };
@@ -539,9 +573,12 @@ export default function BookingsPage() {
       <PaymentModal
         open={payModal.open}
         onClose={() => setPayModal({ open: false, bookingId: null, amount: 0 })}
-        onConfirm={confirmManualPayment}
+        onConfirm={handleManualPaymentConfirm}
         amount={payModal.amount}
         loading={confirming}
+        platformAccount={payModal.platformAccount}
+        reference={payModal.reference}
+        instructions={payModal.instructions}
       />
     </div>
   );

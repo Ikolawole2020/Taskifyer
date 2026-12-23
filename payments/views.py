@@ -12,9 +12,6 @@ from rest_framework.response import Response
 
 from bookings.models import Booking
 from users.models import Notification
-from . import paystack
-# manual escrow client
-from payments.paystack import record_customer_payment, confirm_payment_admin
 from rest_framework.exceptions import PermissionDenied
 from .serializers import PaymentSerializer, PaymentDetailSerializer
 from .models import Payment, Payout, PlatformPaymentDetails
@@ -23,19 +20,47 @@ from .services import get_or_create_payment, mark_payment_paid, release_for_book
 logger = logging.getLogger(__name__)
 
 
+# --- Bank list for provider payout onboarding (static Nigerian banks) ---
+NIGERIAN_BANKS = [
+    {"name": "Access Bank", "code": "044"},
+    {"name": "Ecobank Nigeria", "code": "050"},
+    {"name": "Fidelity Bank", "code": "070"},
+    {"name": "First Bank of Nigeria", "code": "011"},
+    {"name": "First City Monument Bank (FCMB)", "code": "214"},
+    {"name": "Guaranty Trust Bank (GTBank)", "code": "058"},
+    {"name": "Heritage Bank", "code": "030"},
+    {"name": "Jaiz Bank", "code": "301"},
+    {"name": "Keystone Bank", "code": "082"},
+    {"name": "Polaris Bank", "code": "076"},
+    {"name": "Providus Bank", "code": "101"},
+    {"name": "Stanbic IBTC Bank", "code": "221"},
+    {"name": "Standard Chartered Bank", "code": "068"},
+    {"name": "Sterling Bank", "code": "232"},
+    {"name": "SunTrust Bank", "code": "100"},
+    {"name": "Titan Trust Bank", "code": "102"},
+    {"name": "Union Bank of Nigeria", "code": "032"},
+    {"name": "United Bank for Africa (UBA)", "code": "033"},
+    {"name": "Unity Bank", "code": "215"},
+    {"name": "Wema Bank", "code": "035"},
+    {"name": "Zenith Bank", "code": "057"},
+    {"name": "Kuda Bank", "code": "090"},
+    {"name": "OPay", "code": "999"},
+    {"name": "PalmPay", "code": "998"},
+    {"name": "Moniepoint (TeamApt)", "code": "090405"},
+]
+
+
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def banks(request):
-    """Proxy Paystack's bank list for the provider onboarding UI."""
-    try:
-        return Response({'banks': paystack.list_banks()})
-    except Exception as e:
-        return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    """Return list of Nigerian banks for provider onboarding UI."""
+    return Response({'banks': NIGERIAN_BANKS})
 
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def resolve_account(request):
+    """Resolve account name from account number and bank code (manual verification)."""
     account_number = request.data.get('account_number', '').strip()
     bank_code = request.data.get('bank_code', '').strip()
     if not account_number or not bank_code:
@@ -43,18 +68,27 @@ def resolve_account(request):
             {'error': 'account_number and bank_code are required.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    try:
-        return Response(paystack.resolve_account(account_number, bank_code))
-    except Exception as e:
-        return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    # For manual escrow, we just verify the format - actual verification done by admin
+    bank = next((b for b in NIGERIAN_BANKS if b['code'] == bank_code), None)
+    if not bank:
+        return Response({'error': 'Invalid bank code.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(account_number) != 10 or not account_number.isdigit():
+        return Response({'error': 'Account number must be 10 digits.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Return a placeholder - real verification happens when admin processes payout
+    return Response({
+        'account_name': 'Account Holder',  # Will be verified manually by admin
+        'account_number': account_number,
+        'bank_code': bank_code,
+        'bank_name': bank['name'],
+    })
 
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def setup_payout(request):
     """
-    Provider payout onboarding: validates the bank account via /bank/resolve,
-    creates a transfer recipient, and stores everything on the profile.
+    Provider payout onboarding: stores bank details for manual payout.
     Body: { bank_name, bank_code, account_number }
     """
     user = request.user
@@ -71,21 +105,20 @@ def setup_payout(request):
         return Response({'error': 'bank_name, bank_code and account_number are required.'},
                         status=status.HTTP_400_BAD_REQUEST)
 
-    try:
-        resolved = paystack.resolve_account(account_number, bank_code)
-        recipient_code = paystack.create_transfer_recipient(
-            name=resolved['account_name'],
-            account_number=account_number,
-            bank_code=bank_code,
-        )
-    except Exception as e:
-        return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    # Validate bank code exists in our list
+    bank = next((b for b in NIGERIAN_BANKS if b['code'] == bank_code), None)
+    if not bank:
+        return Response({'error': 'Invalid bank code.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(account_number) != 10 or not account_number.isdigit():
+        return Response({'error': 'Account number must be 10 digits.'}, status=status.HTTP_400_BAD_REQUEST)
 
+    # Resolve account name (in production, you might use a real API here)
+    # For now, we'll store the details and admin verifies during payout
     provider.bank_name = bank_name
     provider.bank_code = bank_code
     provider.account_number_last4 = account_number[-4:]
-    provider.account_name = resolved['account_name']
-    provider.recipient_code = recipient_code
+    provider.account_name = 'Account Holder'  # Placeholder
+    provider.recipient_code = None  # Not used for manual escrow
     provider.payout_ready = True
     provider.save(update_fields=[
         'bank_name', 'bank_code', 'account_number_last4',
@@ -94,12 +127,12 @@ def setup_payout(request):
 
     Notification.objects.create(
         user=user,
-        title='Payout Account Linked',
-        message=f'Payouts will be sent to your {bank_name} account ending in {account_number[-4:]}.'
+        title='Payout Account Saved',
+        message=f'Your {bank_name} account ending in {account_number[-4:]} has been saved for manual payouts.'
     )
     return Response({
-        'message': 'Payout account verified and linked successfully.',
-        'account_name': resolved['account_name'],
+        'message': 'Payout account saved successfully. Admin will verify during payout.',
+        'account_name': provider.account_name,
         'bank_name': bank_name,
         'payout_ready': True,
     })
@@ -108,7 +141,10 @@ def setup_payout(request):
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def initialize(request, booking_id):
-    """Customer initiates payment for a booking. Returns Paystack checkout URL."""
+    """
+    Customer initiates payment for a booking.
+    Returns platform bank account details for manual transfer.
+    """
     try:
         booking = Booking.objects.get(pk=booking_id)
     except Booking.DoesNotExist:
@@ -121,45 +157,41 @@ def initialize(request, booking_id):
         return Response({'error': 'This booking was cancelled.'}, status=status.HTTP_400_BAD_REQUEST)
 
     existing_payment = getattr(booking, 'payment', None)
-    if existing_payment and existing_payment.status == Payment.Status.PAID:
+    if existing_payment and existing_payment.status == Payment.Status.CONFIRMED:
         return Response({'error': 'This booking is already paid.'}, status=status.HTTP_400_BAD_REQUEST)
 
     payment = get_or_create_payment(booking)
-    callback_url = f'{settings.SITE_URL}/api/payments/callback/?ref={payment.reference}'
-    try:
-        data = record_customer_payment(
-            booking_id=booking.id,
-            amount=booking.price,
-            reference=payment.reference
-        )
-    except Exception as e:
-        return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    
+    # Get active platform payment details
+    platform_details = PlatformPaymentDetails.objects.filter(is_active=True).first()
+    if not platform_details:
+        return Response({'error': 'Platform payment details not configured. Contact admin.'}, 
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     return Response({
-        'authorization_url': data['authorization_url'],
-        'reference': payment.reference,
+        'payment_reference': payment.reference,
+        'amount': str(payment.amount),
+        'platform_account': {
+            'bank_name': platform_details.bank_name,
+            'account_name': platform_details.account_name,
+            'account_number': platform_details.account_number,
+            'reference_prefix': platform_details.reference_prefix,
+        },
+        'instructions': f'Transfer ₦{payment.amount} to the account above using reference: {payment.reference}. Then click "I have paid" in the app.',
+        'message': 'Please make a bank transfer to the platform account. After payment, confirm in the app.',
     })
 
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def payment_status(request, booking_id):
-    """Payment/payout status for a booking; verifies with Paystack if still pending."""
+    """Payment/payout status for a booking."""
     try:
         booking = Booking.objects.get(pk=booking_id)
     except Booking.DoesNotExist:
         return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
 
     payment = getattr(booking, 'payment', None)
-    if payment and payment.status == Payment.Status.PENDING:
-        # Fallback: webhook may have missed — ask Paystack directly
-        try:
-            status = get_payment_status(payment.id)
-            if data.get('status') == 'success':
-                mark_payment_paid(payment, data)
-        except Exception:
-            pass
-
     payout = getattr(booking, 'payout', None)
     raw_status = payment.status if payment else Payment.Status.PENDING
     # Frontend expects PAID when escrow is confirmed
@@ -175,111 +207,10 @@ def payment_status(request, booking_id):
 @permission_classes([permissions.AllowAny])
 def webhook(request):
     """
-    Paystack webhook. Signature-verified with HMAC SHA512 of the raw body
-    using the secret key. Handles charge.success, transfer.success,
-    transfer.failed and transfer.reversed.
+    Legacy Paystack webhook endpoint - kept for compatibility but not used.
+    Manual escrow doesn't use webhooks.
     """
-    raw_body = request.body
-    signature = request.headers.get('x-paystack-signature', '')
-    computed = hmac.new(
-        settings.PAYSTACK_SECRET_KEY.encode(), raw_body, hashlib.sha512
-    ).hexdigest()
-    if not hmac.compare_digest(computed, signature):
-        logger.warning('Paystack webhook: invalid signature')
-        return HttpResponse(status=401)
-
-    event = json.loads(raw_body)
-    event_type = event.get('event')
-    data = event.get('data') or {}
-    logger.info(f'Paystack webhook: {event_type} ref={data.get("reference")}')
-
-    if event_type == 'charge.success':
-        reference = data.get('reference')
-        payment = Payment.objects.filter(reference=reference).select_related('booking').first()
-        if payment:
-            result = confirm_payment_admin(payment.id, request.user.id)
-            if result.get('status') == 'CONFIRMED':
-                mark_payment_paid(payment)
-                Notification.objects.create(
-                    user=payment.booking.customer,
-                    title='Payment Confirmed',
-                    message=f'Your payment for booking #{payment.booking_id} was received.'
-                )
-
-    elif event_type in ('transfer.success', 'transfer.failed', 'transfer.reversed'):
-        transfer_code = data.get('transfer_code')
-        payout = Payout.objects.filter(
-            transfer_code=transfer_code
-        ).select_related('booking', 'provider__user').first()
-
-        if event_type == 'transfer.success':
-            if payout and payout.status != Payout.Status.PAID:
-                payout.status = Payout.Status.PAID
-                payout.save(update_fields=['status'])
-                booking = payout.booking
-                provider = booking.provider
-                provider.total_jobs_completed += 1
-                provider.save(update_fields=['total_jobs_completed'])
-                Notification.objects.create(
-                    user=payout.provider.user,
-                    title='Payout Complete',
-                    message=f'Your earnings for booking #{booking.id} have been deposited.'
-                )
-        else:
-            reason = data.get('reason') or 'Transfer failed'
-            if payout:
-                # Re-queue for retry by the scheduled task
-                payout.status = Payout.Status.PENDING_RELEASE
-                payout.failure_reason = f'{reason} (queued for retry)'
-                payout.save(update_fields=['status', 'failure_reason'])
-                Notification.objects.create(
-                    user=payout.provider.user,
-                    title='Payout Failed',
-                    message=f'The payout for booking #{payout.booking_id} failed ({reason}). It will be retried.'
-                )
-
     return HttpResponse(status=200)
-
-
-@api_view(['POST'])
-@permission_classes([permissions.IsAuthenticated])
-def confirm_completion(request, booking_id):
-    """
-    Customer confirms the job is done -> releases escrow to the provider.
-    Also called automatically after 48h by release_pending_payouts.
-    """
-    try:
-        booking = Booking.objects.select_related('provider').get(pk=booking_id)
-    except Booking.DoesNotExist:
-        return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-    if booking.customer != request.user:
-        return Response({'error': 'Only the customer can confirm completion.'},
-                        status=status.HTTP_403_FORBIDDEN)
-    if booking.status != Booking.Status.AWAITING_CONFIRMATION:
-        return Response(
-            {'error': f'Cannot confirm a booking that is {booking.status.lower()}.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    from django.db.models import F
-    booking.status = Booking.Status.COMPLETED
-    booking.completed_at = timezone.now()
-    booking.customer_confirmed_at = timezone.now()
-    booking.save(update_fields=['status', 'completed_at', 'customer_confirmed_at'])
-
-    payout = release_for_booking(booking)
-
-    # Jobs counter increments when payout settles (webhook) OR immediately if no payout possible
-    if not payout or payout.status != Payout.Status.TRANSFER_INITIATED:
-        booking.provider.total_jobs_completed = F('total_jobs_completed') + 1
-        booking.provider.save(update_fields=['total_jobs_completed'])
-
-    return Response({
-        'message': 'Completion confirmed. Provider payout has been released.',
-        'payout_status': payout.status if payout else None,
-    })
-
 
 
 # --- manual escrow payment viewset ---
@@ -338,8 +269,14 @@ class PaymentViewSet(viewsets.ModelViewSet):
         Notification.objects.create(
             user=booking.provider.user,
             title='Payment Confirmed 💸',
-            message=f'Your booking for "{booking.title}" is funded. Your provider has been paid.',
+            message=f'Your booking for "{booking.title}" is funded. You can now start the job.',
             data={'bookingId': booking.id, 'paymentId': payment.id},
+        )
+        
+        Notification.objects.create(
+            user=booking.customer,
+            title='Payment Confirmed',
+            message=f'Your payment for booking #{booking.id} was confirmed. The provider has been notified.',
         )
 
         return Response({
@@ -426,6 +363,16 @@ def confirm_manual(request, booking_id):
 
     payment.status = Payment.Status.PENDING_ADMIN
     payment.save(update_fields=['status'])
+
+    # Notify admin
+    from users.models import User
+    admins = User.objects.filter(role='ADMIN')
+    for admin in admins:
+        Notification.objects.create(
+            user=admin,
+            title='Payment Submitted for Verification',
+            message=f'Customer {request.user.username} claims to have paid for booking #{booking.id}. Reference: {payment.reference}'
+        )
 
     return Response({
         'message': 'Payment submitted for admin confirmation.',
@@ -559,7 +506,7 @@ def admin_confirm_payment(request, booking_id):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def admin_mark_disbursed(request, booking_id):
-    """Admin marks that they have sent the provider their share."""
+    """Admin marks that they have sent the provider their share (manual transfer)."""
     if not (request.user.is_staff or getattr(request.user, 'role', '') == 'ADMIN'):
         return Response({'error': 'Admin only.'}, status=403)
 
@@ -575,5 +522,12 @@ def admin_mark_disbursed(request, booking_id):
     payout.status = Payout.Status.PAID
     payout.released_at = timezone.now()
     payout.save(update_fields=['status', 'released_at'])
+
+    # Notify provider
+    Notification.objects.create(
+        user=payout.provider.user,
+        title='Payout Sent',
+        message=f'Admin has transferred your earnings for booking #{booking.id} to your bank account.'
+    )
 
     return Response({'message': 'Marked as disbursed.'})

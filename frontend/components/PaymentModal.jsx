@@ -2,23 +2,40 @@
 
 import { useEffect, useState } from 'react';
 
-export default function PaymentModal({ open, onClose, onConfirm, amount, loading = false }) {
+export default function PaymentModal({ 
+  open, 
+  onClose, 
+  onConfirm, 
+  amount, 
+  loading = false,
+  platformAccount = null,
+  reference = null,
+  instructions = null,
+}) {
   const [bankName, setBankName] = useState('Guaranty Trust Bank');
   const [accountNumber, setAccountNumber] = useState('0123456789');
   const [accountName, setAccountName] = useState('Taskify Platform');
 
   useEffect(() => {
     if (!open) return;
-    try {
-      const saved = localStorage.getItem('platform_payment_account');
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data.bankName) setBankName(data.bankName);
-        if (data.accountNumber) setAccountNumber(data.accountNumber);
-        if (data.accountName) setAccountName(data.accountName);
-      }
-    } catch {}
-  }, [open]);
+    
+    // Use platform account from API if provided, otherwise try localStorage
+    if (platformAccount) {
+      setBankName(platformAccount.bank_name || 'Guaranty Trust Bank');
+      setAccountNumber(platformAccount.account_number || '0123456789');
+      setAccountName(platformAccount.account_name || 'Taskify Platform');
+    } else {
+      try {
+        const saved = localStorage.getItem('platform_payment_account');
+        if (saved) {
+          const data = JSON.parse(saved);
+          if (data.bankName) setBankName(data.bankName);
+          if (data.accountNumber) setAccountNumber(data.accountNumber);
+          if (data.accountName) setAccountName(data.accountName);
+        }
+      } catch {}
+    }
+  }, [open, platformAccount]);
 
   if (!open) return null;
 
@@ -42,7 +59,14 @@ export default function PaymentModal({ open, onClose, onConfirm, amount, loading
           <div className="flex justify-between"><span className="text-slate-400">Account Number</span><span className="font-mono font-semibold">{accountNumber}</span></div>
           <div className="flex justify-between"><span className="text-slate-400">Account Name</span><span className="font-semibold">{accountName}</span></div>
         </div>
-        <p className="text-xs text-slate-500 text-center mb-5">After transferring, tap the button below. An admin will verify and confirm your payment.</p>
+        {reference && (
+          <div className="bg-slate-900/70 rounded-xl p-3 mb-4 text-sm">
+            <div className="flex justify-between"><span className="text-slate-400">Reference</span><span className="font-mono font-semibold">{reference}</span></div>
+          </div>
+        )}
+        {instructions && (
+          <p className="text-xs text-slate-500 text-center mb-5">{instructions}</p>
+        )}
         <button onClick={onConfirm} disabled={loading} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 font-semibold">
           {loading ? 'Submitting…' : 'I Have Sent the Money'}
         </button>

@@ -173,8 +173,7 @@ ADMIN_EMAIL = 'vtech.helpyou@gmail.com'
 # SECURITY NOTE: only keep enabled while api.emailjs.com is not allowlisted.
 EMAIL_FRONTEND_FALLBACK = True
 
-# Paystack Configuration (NEVER commit real keys — set env vars on PythonAnywhere)
-PAYSTACK_SECRET_KEY = os.environ.get('PAYSTACK_SECRET_KEY', 'sk_test_d03179807b843af941ff7016ad35a480764afe0a')
+# Manual Escrow Configuration
 SITE_URL = os.environ.get('SITE_URL', 'https://taskify.pythonanywhere.com')
 
 # Shared secret for the external push relay (GitHub Actions) polling the queue.
