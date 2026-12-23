@@ -213,6 +213,76 @@ def webhook(request):
     return HttpResponse(status=200)
 
 
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+def confirm_completion(request, booking_id):
+    """
+    Customer confirms the job is done -> releases escrow to the provider.
+    Also called automatically after 48h by release_pending_payouts.
+    Notifies admin when both parties have confirmed for manual payout.
+    """
+    try:
+        booking = Booking.objects.select_related('provider', 'provider__user', 'customer').get(pk=booking_id)
+    except Booking.DoesNotExist:
+        return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if booking.customer != request.user:
+        return Response({'error': 'Only the customer can confirm completion.'},
+                        status=status.HTTP_403_FORBIDDEN)
+    if booking.status != Booking.Status.AWAITING_CONFIRMATION:
+        return Response(
+            {'error': f'Cannot confirm a booking that is {booking.status.lower()}.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    from django.db.models import F
+    booking.status = Booking.Status.COMPLETED
+    booking.completed_at = timezone.now()
+    booking.customer_confirmed_at = timezone.now()
+    booking.save(update_fields=['status', 'completed_at', 'customer_confirmed_at'])
+
+    # Stop provider location sharing
+    from bookings.models import ProviderLocation
+    ProviderLocation.objects.filter(booking=booking).update(is_sharing=False)
+
+    payout = release_for_booking(booking)
+
+    # Jobs counter increments when payout settles (webhook) OR immediately if no payout possible
+    if not payout or payout.status != Payout.Status.TRANSFER_INITIATED:
+        booking.provider.total_jobs_completed = F('total_jobs_completed') + 1
+        booking.provider.save(update_fields=['total_jobs_completed'])
+
+    # Notify admin that both parties have confirmed - admin can now manually transfer to provider
+    from users.models import User
+    admins = User.objects.filter(role='ADMIN')
+    for admin in admins:
+        Notification.objects.create(
+            user=admin,
+            title='Job Completed - Manual Payout Required',
+            message=f'Booking #{booking.id} completed by both parties. Please manually transfer ₦{payout.amount if payout else "N/A"} to provider {booking.provider.user.username}.'
+        )
+
+    # Notify provider that job is fully completed
+    Notification.objects.create(
+        user=booking.provider.user,
+        title='Job Fully Completed',
+        message=f'Customer confirmed completion for booking #{booking.id}. Admin will process your payment shortly.'
+    )
+
+    # Notify customer
+    Notification.objects.create(
+        user=booking.customer,
+        title='Job Completed',
+        message=f'You confirmed completion for booking #{booking.id}. The provider will receive payment from admin.'
+    )
+
+    return Response({
+        'message': 'Completion confirmed. Admin has been notified to process provider payment.',
+        'payout_status': payout.status if payout else None,
+        'requires_manual_payout': True,
+    })
+
+
 # --- manual escrow payment viewset ---
 
 class PaymentViewSet(viewsets.ModelViewSet):
