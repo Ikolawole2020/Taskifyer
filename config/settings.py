@@ -26,7 +26,7 @@ ALLOWED_HOSTS = [
 
 # SECURITY - only set if not debug
 if not DEBUG:
-    ALLOWED_HOSTS += [os.environ.get('ALLOWED_HOST', '')].strip('.').split('.']
+    ALLOWED_HOSTS += [os.environ.get('ALLOWED_HOST', '').strip('.').split('.')]
 
 # Application definition
 INSTALLED_APPS = [
