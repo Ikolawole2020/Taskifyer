@@ -1,14 +1,18 @@
 {
+  "functions": {
+    "/api/*": {
+      "runtime": "nodejs@20"
+    }
+  },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "http://127.0.0.1:8000/api/$1"
+      "source": "/(.*)",
+      "destination": "/api/$1"
     }
   ],
-  "functions": {},
   "headers": [
     {
-      "source": "/api/(.*)",
+      "source": "/(.*)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",
