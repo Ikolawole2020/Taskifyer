@@ -6,7 +6,7 @@ import logging
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework import permissions, status, viewsets
+from rest_framework import permissions, status, viewsets, generics
 from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
 
@@ -291,7 +291,6 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
 
 # --- platform payment details (admin sets, customers view where to pay) ---
-from rest_framework import generics
 
 class PlatformPaymentDetailListCreate(generics.ListCreateAPIView):
     """Admin sets the platform bank account customers pay into."""
