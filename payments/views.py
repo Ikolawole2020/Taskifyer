@@ -207,7 +207,7 @@ def payment_status(request, booking_id):
 @permission_classes([permissions.AllowAny])
 def webhook(request):
     """
-    Legacy Paystack webhook endpoint - kept for compatibility but not used.
+    Legacy webhook endpoint - kept for compatibility but not used.
     Manual escrow doesn't use webhooks.
     """
     return HttpResponse(status=200)

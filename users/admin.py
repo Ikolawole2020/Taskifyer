@@ -62,7 +62,7 @@ class ProviderProfileAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Provider", {"fields": ("user", "bio", "years_of_experience", "is_available", "city", "address")}),
         ("KYC Verification", {"fields": ("verification_status", "id_document_type", "id_document", "verification_note")}),
-        ("Payout Account (Paystack)", {"fields": ("bank_name", "bank_code", "account_number_last4", "account_name", "recipient_code", "payout_ready")}),
+        ("Payout Account (Manual Escrow)", {"fields": ("bank_name", "bank_code", "account_number_last4", "account_name", "recipient_code", "payout_ready")}),
         ("Stats (auto)", {"fields": ("average_rating", "total_reviews", "total_jobs_completed"), "classes": ("collapse",)}),
     )
 

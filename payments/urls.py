@@ -4,9 +4,9 @@ from django.views.decorators.csrf import csrf_exempt
 from . import views
 
 def payment_callback(request):
-    """Landing page Paystack redirects the customer's browser to after checkout.
-    Payment status itself is confirmed via webhook / API verification — this
-    page is purely informational."""
+    """Landing page for manual escrow payment confirmation.
+    Customer is redirected here after making a bank transfer.
+    Page is purely informational - payment is confirmed by admin."""
     ref = request.GET.get('reference', '')
     return HttpResponse(
         f"""
