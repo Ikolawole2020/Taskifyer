@@ -4,7 +4,16 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, StyleSheet, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Colors, Spacing, Radius, formatPrice, formatDate } from '../../constants/theme';
+// Import from DesignSystem which has Colors, Spacing, Radius
+import { Colors, Spacing, Radius } from '../../components/ui/DesignSystem';
+
+// Define formatPrice and formatDate helpers since they're used but not in DesignSystem yet
+const formatPrice = (price) => `₦${price}`;
+const formatDate = (date) => new Date(date).toLocaleDateString();
+
+// Re-export needed constants for consistency with other components
+export { Colors, Spacing, Radius, formatPrice, formatDate };
+
 import { Badge } from '../ui/Badge';
 import { Avatar } from '../ui/Avatar';
 import NavbarV2 from '../NavbarV2';
