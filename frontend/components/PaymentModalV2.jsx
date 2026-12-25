@@ -1,232 +1,295 @@
-'use client';
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Image } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-import { useEffect, useState } from 'react';
-import { cn, formatCurrency } from './ui/DesignSystem';
-import Button from './ui/Button';
-import Card from './ui/Card';
-import Badge from './ui/Badge';
+import { Colors, Spacing, Radius, actionButtonStyles } from '../constants/theme';
 
-export default function PaymentModalV2({
-  open,
+const PaymentModalV2 = ({ 
+  isVisible,
   onClose,
-  onConfirm,
+  booking,
+  onPaymentSuccess,
+  onPaymentError,
+  title = 'Payment Confirmation',
   amount,
-  loading = false,
-  platformAccount = null,
-  reference = null,
-  instructions = null,
-}) {
-  const [bankName, setBankName] = useState('Guaranty Trust Bank');
-  const [accountNumber, setAccountNumber] = useState('0123456789');
-  const [accountName, setAccountName] = useState('Taskify Platform');
-  const [copiedField, setCopiedField] = useState(null);
-  
-  useEffect(() => {
-    if (!open) return;
-    
-    if (platformAccount) {
-      setBankName(platformAccount.bank_name || 'Guaranty Trust Bank');
-      setAccountNumber(platformAccount.account_number || '0123456789');
-      setAccountName(platformAccount.account_name || 'Taskify Platform');
-    } else {
-      try {
-        const saved = localStorage.getItem('platform_payment_account');
-        if (saved) {
-          const data = JSON.parse(saved);
-          if (data.bankName) setBankName(data.bankName);
-          if (data.accountNumber) setAccountNumber(data.accountNumber);
-          if (data.accountName) setAccountName(data.accountName);
-        }
-      } catch {}
+  showDetails = true,
+  ...rest 
+}) => {
+  const [loading, setLoading] = React.useState(false);
+  const [selectedMethod, setSelectedMethod] = React.useState('card');
+
+  const paymentMethods = [
+    { id: 'card', label: 'Card', icon: 'credit-card', color: Colors.getColor('primary') },
+    { id: 'bank', label: 'Bank Transfer', icon: 'bank', color: Colors.getColor('accent') },
+    { id: 'wallet', label: 'Wallet', icon: 'wallet', color: Colors.getColor('emerald') },
+  ];
+
+  const handlePay = async () => {
+    const amountToPay = amount || 0;
+    if (amountToPay <= 0) {
+      onPaymentError('Invalid amount');
+      return;
     }
-  }, [open, platformAccount]);
-  
-  const copyToClipboard = async (text, field) => {
+    setLoading(true);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      setLoading(false);
+      onPaymentSuccess(amountToPay);
+      onClose();
+    } catch (error) {
+      setLoading(false);
+      onPaymentError(error.message || 'Payment failed');
     }
   };
-  
-  if (!open) return null;
-  
-  const accountDetails = [
-    { label: 'Bank', value: bankName, field: 'bank', icon: '🏦' },
-    { label: 'Account Number', value: accountNumber, field: 'account', icon: '🔢', mono: true },
-    { label: 'Account Name', value: accountName, field: 'name', icon: '👤' },
-  ];
-  
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-overlay-modal)] backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="payment-modal-title"
+    <Modal
+      visible={isVisible}
+      transparent={false}
+      animationType="fade"
+      onRequestClose={onClose}
+      {...rest}
     >
-      <div
-        className="w-full max-w-md bg-[var(--color-surface-secondary)] border border-[var(--color-surface-border)] rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 ease-out"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-[var(--color-surface-border)]">
-          <div>
-            <h2 id="payment-modal-title" className="text-xl font-bold text-[var(--color-text-primary)]">
-              Make Payment
-            </h2>
-            <p className="text-sm text-[var(--color-text-muted)] mt-1">
-              Transfer the exact amount to the account below
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tertiary)] transition-colors"
-            aria-label="Close payment modal"
-          >
-            ✕
-          </button>
-        </div>
-        
-        {/* Amount Card */}
-        <div className="p-6 border-b border-[var(--color-surface-border)]">
-          <Card variant="gradient" padding="lg" className="text-center">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-brand-primary)] mb-2">
-              Amount to Pay
-            </div>
-            <div className="text-4xl font-extrabold text-[var(--color-text-primary)]">
-              {formatCurrency(amount)}
-            </div>
-            <p className="text-sm text-[var(--color-text-muted)] mt-2">
-              Platform fee (10%) included
-            </p>
-          </Card>
-        </div>
-        
-        {/* Account Details */}
-        <div className="p-6 border-b border-[var(--color-surface-border)]">
-          <h3 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-4">Platform Account Details</h3>
-          
-          <div className="space-y-3">
-            {accountDetails.map(({ label, value, field, icon, mono }) => (
-              <div key={field} className="flex items-center gap-4 p-4 bg-[var(--color-surface-primary)] border border-[var(--color-surface-border)] rounded-2xl">
-                <span className="text-2xl" aria-hidden="true">{icon}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">{label}</p>
-                  <p className={cn('font-semibold text-[var(--color-text-primary)] truncate', mono && 'font-mono')}>
-                    {value}
-                  </p>
-                </div>
-                <button
-                  onClick={() => copyToClipboard(value, field)}
-                  className={cn(
-                    'p-2 rounded-xl transition-all duration-200 flex-shrink-0',
-                    copiedField === field
-                      ? 'bg-[var(--color-success)]/20 text-[var(--color-success)]'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tertiary)]'
-                  )}
-                  aria-label={copiedField === field ? `Copied ${label}!` : `Copy ${label}`}
+      <View style={styles.overlay} />
+      <View style={styles.modal}>
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Ionicons name="logo-payment" size={28} color={Colors.getColor('primary')} />
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+              <Ionicons name="close-outline" size={20} color={Colors.getColor('textMuted')} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          <View style={styles.titleSection}>
+            <Text style={styles.modalTitle}>{title}</Text>
+            {showDetails && amount && (
+              <Text style={styles.amount}>₦{amount.toLocaleString()}</Text>
+            )}
+          </View>
+
+          {showDetails && (
+            <View style={styles.detailsSection}>
+              <Text style={styles.detailsLabel}>Booking Details</Text>
+              <View style={styles.detailsGrid}>
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>Service</Text>
+                  <Text style={styles.detailValue}>{booking?.service_title || 'Service'}</Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>Provider</Text>
+                  <Text style={styles.detailValue}>{booking?.provider_name || 'Provider'}</Text>
+                </View>
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>Amount</Text>
+                  <Text style={styles.detailValue}>₦{amount.toLocaleString()}</Text>
+                </View>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.methodsSection}>
+            <Text style={styles.methodsLabel}>Payment Method</Text>
+            <View style={styles.methodsGrid}>
+              {paymentMethods.map((method) => (
+                <TouchableOpacity
+                  key={method.id}
+                  style={[
+                    styles.methodItem,
+                    selectedMethod === method.id && styles.methodItemActive,
+                  ]}
+                  onPress={() => setSelectedMethod(method.id)}
                 >
-                  {copiedField === field ? (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-        
-        {/* Reference */}
-        {reference && (
-          <div className="p-6 border-b border-[var(--color-surface-border)]">
-            <div className="flex items-center gap-4 p-4 bg-[var(--color-brand-primary)]/10 border border-[var(--color-brand-primary)]/20 rounded-2xl">
-              <span className="text-2xl" aria-hidden="true">🔖</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-brand-primary)]">Payment Reference</p>
-                <p className="font-mono font-semibold text-[var(--color-text-primary)] truncate">{reference}</p>
-              </div>
-              <button
-                onClick={() => copyToClipboard(reference, 'reference')}
-                className="p-2 rounded-xl text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/20 transition-colors"
-                aria-label="Copy reference"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                </svg>
-              </button>
-            </div>
-          </div>
+                  <View style={styles.methodIconContainer}>
+                    <Ionicons
+                      name={method.icon}
+                      size={18}
+                      color={method.color}
+                    />
+                  </View>
+                  <Text style={styles.methodLabel}>{method.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {loading && (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color={Colors.getColor('primary')} />
+            <Text style={styles.loadingText}>Processing payment…</Text>
+          </View>
         )}
-        
-        {/* Instructions */}
-        {instructions && (
-          <div className="p-6 border-b border-[var(--color-surface-border)]">
-            <div className="flex items-start gap-3 p-4 bg-[var(--color-surface-primary)] border border-[var(--color-surface-border)] rounded-2xl">
-              <span className="text-[var(--color-brand-primary)] flex-shrink-0 mt-0.5">ℹ️</span>
-              <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">{instructions}</p>
-            </div>
-          </div>
-        )}
-        
-        {/* Steps */}
-        <div className="p-6">
-          <h3 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-4">How to Pay</h3>
-          <div className="space-y-3">
-            {[
-              'Open your banking app or visit your bank',
-              `Transfer ₦${Number(amount).toLocaleString()} to the account above`,
-              'Use the payment reference provided',
-              'Return here and tap "I Have Sent the Money"',
-            ].map((step, index) => (
-              <div key={index} className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-brand-primary)]/15 border border-[var(--color-brand-primary)]/30 flex items-center justify-center text-xs font-bold text-[var(--color-brand-primary)]">
-                  {index + 1}
-                </div>
-                <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed mt-0.5">{step}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-        
-        {/* Actions */}
-        <div className="p-6 border-t border-[var(--color-surface-border)] bg-[var(--color-surface-tertiary)]/30 space-y-3">
-          <Button
-            onClick={onConfirm}
-            disabled={loading}
-            loading={loading}
-            fullWidth
-            size="lg"
-            variant="primary"
-            className="shadow-lg shadow-[var(--color-brand-primary)]/25"
-          >
-            I Have Sent the Money
-          </Button>
-          <Button
-            onClick={onClose}
-            disabled={loading}
-            fullWidth
-            size="md"
-            variant="ghost"
-          >
-            Cancel
-          </Button>
-        </div>
-        
-        {/* Security Notice */}
-        <div className="px-6 pb-6">
-          <p className="text-center text-xs text-[var(--color-text-muted)]">
-            🔒 Your payment is held securely in escrow. Funds are only released to the provider after you confirm the job is complete.
-          </p>
-        </div>
-      </div>
-    </div>
+
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.payBtn} onPress={handlePay}>
+            <Text style={styles.payBtnText}>
+              {loading ? 'Processing…' : 'Confirm Payment'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+            <Text style={styles.cancelBtnText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
   );
-}
+};
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  modal: {
+    backgroundColor: Colors.getColor('surface'),
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    maxWidth: '100%',
+    width: '100%',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.getColor('borderLight'),
+    backgroundColor: Colors.getColor('surface'),
+  },
+  headerLeft: {},
+  headerRight: {},
+  titleSection: {
+    marginBottom: Spacing.lg,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.getColor('borderLight'),
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 800,
+    color: Colors.getColor('textPrimary'),
+    textAlign: 'center',
+  },
+  amount: {
+    fontSize: 16,
+    color: Colors.getColor('primary'),
+    fontWeight: 600,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  detailsSection: {
+    padding: Spacing.md,
+    backgroundColor: Colors.getColor('surface'),
+  },
+  detailsLabel: {
+    fontSize: 10,
+    color: Colors.getColor('textSecondary'),
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
+  detailsGrid: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  detailItem: {
+    flex: 1,
+  },
+  detailLabel: {
+    fontSize: 10,
+    color: Colors.getColor('textMuted'),
+  },
+  detailValue: {
+    fontSize: 12,
+    color: Colors.getColor('textPrimary'),
+    fontWeight: 500,
+  },
+  methodsSection: {
+    marginBottom: Spacing.lg,
+  },
+  methodsLabel: {
+    fontSize: 11,
+    color: Colors.getColor('textSecondary'),
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  methodsGrid: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    alignItems: 'center',
+  },
+  methodItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.getColor('borderLight'),
+    backgroundColor: Colors.getColor('surface'),
+    minHeight: 48,
+  },
+  methodItemActive: {
+    backgroundColor: Colors.getColor('primaryAlpha10'),
+    borderColor: Colors.getColor('primary'),
+  },
+  methodIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    backgroundColor: Colors.getColor('primaryAlpha10'),
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footer: {
+    padding: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: Colors.getColor('borderLight'),
+    backgroundColor: Colors.getColor('surface'),
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: Spacing.md,
+  },
+  payBtn: {
+    backgroundColor: actionButtonStyles.accept.background,
+    borderColor: actionButtonStyles.accept.borderColor,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+  },
+  payBtnText: {
+    color: actionButtonStyles.accept.color,
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  cancelBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.getColor('border'),
+  },
+  cancelBtnText: {
+    color: Colors.getColor('textSecondary'),
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});
+
+export default PaymentModalV2;
+export { PaymentModalV2 };
