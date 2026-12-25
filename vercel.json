@@ -4,28 +4,6 @@
       "runtime": "nodejs@20"
     }
   },
-  "environmentVariables": {
-    "SECRET_KEY": {
-      "value": "",
-      "secure": true
-    },
-    "DJANGO_DEBUG": {
-      "value": "false",
-      "secure": false
-    },
-    "ALLOWED_HOST": {
-      "value": "*",
-      "secure": false
-    },
-    "SITE_URL": {
-      "value": "https://booknfix.vercel.app",
-      "secure": false
-    },
-    "PUSH_QUEUE_TOKEN": {
-      "value": "",
-      "secure": true
-    }
-  },
   "rewrites": [
     {
       "source": "/(.*)",

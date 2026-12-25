@@ -2,12 +2,12 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://api.booknfix.com/api/$1"
+      "destination": "/api/$1"
     }
   ],
   "headers": [
     {
-      "source": "/api/(.*)",
+      "source": "/(.*)",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",
@@ -15,11 +15,5 @@
         }
       ]
     }
-  ],
-  "environmentVariables": {
-    "NEXT_PUBLIC_API_BASE": {
-      "value": "https://api.booknfix.com",
-      "secure": false
-    }
-  }
+  ]
 }
