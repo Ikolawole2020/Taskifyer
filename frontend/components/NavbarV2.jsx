@@ -3,12 +3,12 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { cn, useTheme, getInitials, RoleBadge } from './ui/DesignSystem';
+import { cn, useTheme, getInitials } from './ui/DesignSystem';
+import { RoleBadge } from './ui/Badge';
 import API from '@/lib/api';
 import { getCurrentUser, logout } from '@/lib/auth';
-import Button from './ui/Button';
-import Avatar from './ui/Avatar';
-import Badge from './ui/Badge';
+import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/Badge';
 
 export default function NavbarV2() {
   const { mode, toggleTheme, mounted } = useTheme();
