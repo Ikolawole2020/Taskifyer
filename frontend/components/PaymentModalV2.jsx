@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { IoniconsWeb } from './NavbarV2';
 
-import { Colors, Spacing, Radius, actionButtonStyles } from '../constants/theme';
+// Web-compatible theme imports
+import { Colors, Spacing, Radius } from '../../components/ui/DesignSystem';
 
 const PaymentModalV2 = ({ 
   isVisible,
@@ -43,59 +43,53 @@ const PaymentModalV2 = ({
   };
 
   return (
-    <Modal
-      visible={isVisible}
-      transparent={false}
-      animationType="fade"
-      onRequestClose={onClose}
-      {...rest}
-    >
-      <View style={styles.overlay} />
-      <View style={styles.modal}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Ionicons name="logo-payment" size={28} color={Colors.getColor('primary')} />
-          </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <Ionicons name="close-outline" size={20} color={Colors.getColor('textMuted')} />
-            </TouchableOpacity>
-          </View>
-        </View>
+    <div style={styles.modal} {...rest}>
+      <div style={styles.overlay} onClick={onClose} />
+      <div style={styles.content}>
+        <div style={styles.header}>
+          <div style={styles.headerLeft}>
+            <IoniconsWeb name="logo-payment" size={28} color={Colors.getColor('primary')} />
+          </div>
+          <div style={styles.headerRight}>
+            <button style={styles.closeBtn} onClick={onClose}>
+              <IoniconsWeb name="close-outline" size={20} color={Colors.getColor('textMuted')} />
+            </button>
+          </div>
+        </div>
 
-        <View style={styles.body}>
-          <View style={styles.titleSection}>
-            <Text style={styles.modalTitle}>{title}</Text>
+        <div style={styles.body}>
+          <div style={styles.titleSection}>
+            <span style={styles.modalTitle}>{title}</span>
             {showDetails && amount && (
-              <Text style={styles.amount}>₦{amount.toLocaleString()}</Text>
+              <span style={styles.amount}>₦{amount.toLocaleString()}</span>
             )}
-          </View>
+          </div>
 
           {showDetails && (
-            <View style={styles.detailsSection}>
-              <Text style={styles.detailsLabel}>Booking Details</Text>
-              <View style={styles.detailsGrid}>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Service</Text>
-                  <Text style={styles.detailValue}>{booking?.service_title || 'Service'}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Provider</Text>
-                  <Text style={styles.detailValue}>{booking?.provider_name || 'Provider'}</Text>
-                </View>
-                <View style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Amount</Text>
-                  <Text style={styles.detailValue}>₦{amount.toLocaleString()}</Text>
-                </View>
-              </View>
-            </View>
+            <div style={styles.detailsSection}>
+              <span style={styles.detailsLabel}>Booking Details</span>
+              <div style={styles.detailsGrid}>
+                <div style={styles.detailItem}>
+                  <span style={styles.detailLabel}>Service</span>
+                  <span style={styles.detailValue}>{booking?.service_title || 'Service'}</span>
+                </div>
+                <div style={styles.detailItem}>
+                  <span style={styles.detailLabel}>Provider</span>
+                  <span style={styles.detailValue}>{booking?.provider_name || 'Provider'}</span>
+                </div>
+                <div style={styles.detailItem}>
+                  <span style={styles.detailLabel}>Amount</span>
+                  <span style={styles.detailValue}>₦{amount.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
           )}
 
-          <View style={styles.methodsSection}>
-            <Text style={styles.methodsLabel}>Payment Method</Text>
-            <View style={styles.methodsGrid}>
+          <div style={styles.methodsSection}>
+            <span style={styles.methodsLabel}>Payment Method</span>
+            <div style={styles.methodsGrid}>
               {paymentMethods.map((method) => (
-                <TouchableOpacity
+                <button
                   key={method.id}
                   style={[
                     styles.methodItem,
@@ -103,46 +97,44 @@ const PaymentModalV2 = ({
                   ]}
                   onPress={() => setSelectedMethod(method.id)}
                 >
-                  <View style={styles.methodIconContainer}>
-                    <Ionicons
-                      name={method.icon}
-                      size={18}
-                      color={method.color}
-                    />
-                  </View>
-                  <Text style={styles.methodLabel}>{method.label}</Text>
-                </TouchableOpacity>
+                  <span style={styles.methodIconContainer}>
+                    <IoniconsWeb name={method.icon} size={18} color={method.color} />
+                  </span>
+                  <span style={styles.methodLabel}>{method.label}</span>
+                </button>
               ))}
-            </View>
-          </View>
-        </View>
+            </div>
+          </div>
+        </div>
 
         {loading && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color={Colors.getColor('primary')} />
-            <Text style={styles.loadingText}>Processing payment…</Text>
-          </View>
+          <div style={styles.loadingOverlay}>
+            <span style={styles.loadingText}>Processing payment…</span>
+          </div>
         )}
 
-        <View style={styles.footer}>
-          <TouchableOpacity style={styles.payBtn} onPress={handlePay}>
-            <Text style={styles.payBtnText}>
-              {loading ? 'Processing…' : 'Confirm Payment'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+        <div style={styles.footer}>
+          <button style={styles.payBtn} onPress={handlePay}>
+            {loading ? 'Processing…' : 'Confirm Payment'}
+          </button>
+          <button style={styles.cancelBtn} onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = {
   overlay: {
-    flex: 1,
+    position: 'fixed',
+    inset: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
   },
   modal: {
     backgroundColor: Colors.getColor('surface'),
@@ -155,15 +147,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.lg,
+    padding: 24,
     borderBottomWidth: 1,
     borderBottomColor: Colors.getColor('borderLight'),
     backgroundColor: Colors.getColor('surface'),
   },
   headerLeft: {},
   headerRight: {},
+  body: {
+    padding: 24,
+  },
   titleSection: {
-    marginBottom: Spacing.lg,
+    marginBottom: 24,
     paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: Colors.getColor('borderLight'),
@@ -182,7 +177,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   detailsSection: {
-    padding: Spacing.md,
+    padding: 16,
     backgroundColor: Colors.getColor('surface'),
   },
   detailsLabel: {
@@ -193,8 +188,8 @@ const styles = StyleSheet.create({
   },
   detailsGrid: {
     flexDirection: 'row',
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
+    gap: 16,
+    marginBottom: 16,
   },
   detailItem: {
     flex: 1,
@@ -209,7 +204,7 @@ const styles = StyleSheet.create({
     fontWeight: 500,
   },
   methodsSection: {
-    marginBottom: Spacing.lg,
+    marginBottom: 24,
   },
   methodsLabel: {
     fontSize: 11,
@@ -219,13 +214,13 @@ const styles = StyleSheet.create({
   },
   methodsGrid: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: 8,
     alignItems: 'center',
   },
   methodItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: Spacing.md,
+    padding: 16,
     borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.getColor('borderLight'),
@@ -256,24 +251,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footer: {
-    padding: Spacing.lg,
+    padding: 24,
     borderTopWidth: 1,
     borderTopColor: Colors.getColor('borderLight'),
     backgroundColor: Colors.getColor('surface'),
     display: 'flex',
     justifyContent: 'flex-end',
-    gap: Spacing.md,
+    gap: 16,
   },
   payBtn: {
-    backgroundColor: actionButtonStyles.accept.background,
-    borderColor: actionButtonStyles.accept.borderColor,
+    backgroundColor: Colors.getColor('primary'),
+    borderColor: Colors.getColor('primary'),
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingVertical: 12,
     paddingHorizontal: 24,
   },
   payBtnText: {
-    color: actionButtonStyles.accept.color,
+    color: '#ffffff',
     fontSize: 13,
     fontWeight: 'bold',
   },
@@ -289,7 +284,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-});
+};
 
 export default PaymentModalV2;
 export { PaymentModalV2 };

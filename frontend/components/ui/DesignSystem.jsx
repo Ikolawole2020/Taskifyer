@@ -1,5 +1,3 @@
-import { StyleSheet } from 'react-native';
-
 // Color palette: indigo-violet primary, amber-gold accent, emerald success, rose error
 export const Colors = {
   // Light mode
@@ -138,10 +136,9 @@ export const actionButtonStyles = {
   },
 };
 
-// Common styles
+// Common styles (plain objects, no React Native StyleSheet needed)
 export const commonStyles = {
   container: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   text: {
@@ -169,12 +166,13 @@ export const getSurfaceColor = (theme) => theme === 'dark' ? Colors.dark.surface
 
 // Export theme-aware color functions
 export const getColor = (colorName, theme = 'light') => {
+  const themeColors = theme === 'dark' ? Colors.dark : Colors.light;
   const colorMap = {
     background: () => getBackgroundColor(theme),
     surface: () => getSurfaceColor(theme),
-    text: () => Colors[`text${theme.charAt(0).toUpperCase() + theme.slice(1)`]],
-    textSecondary: () => Colors[`textSecondary${theme.charAt(0).toUpperCase() + theme.slice(1)`]},
-    textMuted: () => Colors[`textMuted${theme.charAt(0).toUpperCase() + theme.slice(1)`]},
+    text: () => themeColors.text,
+    textSecondary: () => themeColors.textSecondary,
+    textMuted: () => themeColors.textMuted,
     primary: () => Colors.primary,
     primaryDark: () => Colors.primaryDark,
     primaryLight: () => Colors.primaryLight,

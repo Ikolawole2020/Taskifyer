@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { IoniconsWeb } from './NavbarV2';
 
-import { Colors, Spacing, Radius, actionButtonStyles } from '../constants/theme';
+// Web-compatible theme imports - use DesignSystem directly
+import { Colors, Spacing, Radius } from '../../components/ui/DesignSystem';
 
 const PaymentModal = ({ 
   isVisible,
@@ -39,85 +39,74 @@ const PaymentModal = ({
   };
 
   return (
-    <Modal
-      visible={isVisible}
-      transparent={false}
-      animationType="fade"
-      onRequestClose={onClose}
-      {...rest}
-    >
-      <View style={styles.overlay} />
-      <View style={styles.modal}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>{title}</Text>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-            <Ionicons name="close-outline" size={24} color={Colors.getColor('textMuted')} />
-          </TouchableOpacity>
-        </View>
+    <div style={styles.modal} {...rest}>
+      <div style={styles.overlay} onClick={onClose} />
+      <div style={styles.content}>
+        <div style={styles.header}>
+          <span style={styles.headerTitle}>{title}</span>
+          <button style={styles.closeBtn} onClick={onClose}>
+            <IoniconsWeb name="close-outline" size={24} color={Colors.getColor('textMuted')} />
+          </button>
+        </div>
 
-        <View style={styles.content}>
-          {showInput && (
-            <View style={styles.inputGroup}>
-              <TextInput
-                style={styles.input}
-                placeholder={placeholder}
-                keyboardType="numeric"
-                value={String(enteredAmount)}
-                onChangeText={setEnteredAmount}
-                autoCapitalize="none"
-              />
-              <Text style={styles.inputLabel}>₦</Text>
-            </View>
-          )}
+        {showInput && (
+          <div style={styles.inputGroup}>
+            <input
+              style={styles.input}
+              type="text"
+              placeholder={placeholder}
+              value={String(enteredAmount)}
+              onChange={e => setEnteredAmount(e.target.value)}
+              autoCapitalize="none"
+            />
+            <span style={styles.inputLabel}>₦</span>
+          </div>
+        )}
 
-          <View style={styles.amountDisplay}>
-            <Text style={styles.amountLabel}>Amount to Pay</Text>
-            <Text style={styles.amountValue}>{formatCurrency(amount || enteredAmount || 0)}</Text>
-          </View>
+        <div style={styles.amountDisplay}>
+          <span style={styles.amountLabel}>Amount to Pay</span>
+          <span style={styles.amountValue}>{formatCurrency(amount || enteredAmount || 0)}</span>
+        </div>
 
-          {/* Payment method options */}
-          <View style={styles.paymentMethods}>
-            <View style={styles.methodOption}>
-              <View style={styles.methodIcon}>
-                <Ionicons name="card" size={20} color={Colors.getColor('primary')} />
-              </View>
-              <View style={styles.methodDetails}>
-                <Text style={styles.methodTitle}>Card Payment</Text>
-                <Text style={styles.methodSubtitle}>Pay with debit/credit card</Text>
-              </View>
-            </View>
+        {/* Payment method options */}
+        <div style={styles.paymentMethods}>
+          <div style={styles.methodOption}>
+            <div style={styles.methodIcon}>
+              <IoniconsWeb name="card" size={20} color={Colors.getColor('primary')} />
+            </div>
+            <div style={styles.methodDetails}>
+              <span style={styles.methodTitle}>Card Payment</span>
+              <span style={styles.methodSubtitle}>Pay with debit/credit card</span>
+            </div>
+          </div>
 
-            <View style={styles.methodOption}>
-              <View style={styles.methodIcon}>
-                <Ionicons name="bank-transfer" size={20} color={Colors.getColor('accent')} />
-              </View>
-              <View style={styles.methodDetails}>
-                <Text style={styles.methodTitle}>Bank Transfer</Text>
-                <Text style={styles.methodSubtitle}>Direct bank transfer</Text>
-              </View>
-            </View>
-          </View>
+          <div style={styles.methodOption}>
+            <div style={styles.methodIcon}>
+              <IoniconsWeb name="bank-transfer" size={20} color={Colors.getColor('accent')} />
+            </div>
+            <div style={styles.methodDetails}>
+              <span style={styles.methodTitle}>Bank Transfer</span>
+              <span style={styles.methodSubtitle}>Direct bank transfer</span>
+            </div>
+          </div>
+        </div>
 
-          {loading && (
-            <View style={styles.loading}>
-              <ActivityIndicator size="small" color={Colors.getColor('primary')} />
-              <Text style={styles.loadingText}>Processing payment...</Text>
-            </View>
-          )}
-        </View>
+        {loading && (
+          <div style={styles.loading}>
+            <span style={styles.loadingText}>Processing payment...</span>
+          </div>
+        )}
+      </div>
 
-        <View style={styles.footer}>
-          <TouchableOpacity style={styles.payBtn} onPress={handlePay}>
-            <Text style={styles.payBtnText}>
-              {loading ? 'Processing…' : 'Pay Now'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+      <div style={styles.footer}>
+        <button style={styles.payBtn} onPress={handlePay}>
+          {loading ? 'Processing…' : 'Pay Now'}
+        </button>
+        <button style={styles.cancelBtn} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -125,10 +114,15 @@ const formatCurrency = (amount) => {
   return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 };
 
-const styles = StyleSheet.create({
+const styles = {
   overlay: {
-    flex: 1,
+    position: 'fixed',
+    inset: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
   },
   modal: {
     backgroundColor: Colors.getColor('surface'),
@@ -136,12 +130,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginHorizontal: 20,
     marginTop: 20,
+    maxWidth: 400,
+    width: '100%',
+  },
+  content: {
+    padding: 24,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.lg,
+    paddingBottom: 16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.getColor('borderLight'),
   },
@@ -151,15 +150,16 @@ const styles = StyleSheet.create({
     color: Colors.getColor('textPrimary'),
   },
   closeBtn: {
-    padding: Spacing.sm,
-  },
-  content: {
-    padding: Spacing.lg,
+    padding: 8,
+    color: Colors.getColor('textMuted'),
+    background: 'transparent',
+    border: 'none',
+    cursor: 'pointer',
   },
   inputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: 24,
     paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: Colors.getColor('borderLight'),
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   amountDisplay: {
-    marginBottom: Spacing.lg,
+    marginBottom: 24,
   },
   amountLabel: {
     fontSize: 11,
@@ -195,12 +195,12 @@ const styles = StyleSheet.create({
     color: Colors.getColor('primary'),
   },
   paymentMethods: {
-    marginBottom: Spacing.lg,
+    marginBottom: 24,
   },
   methodOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: Spacing.md,
+    padding: 16,
     borderRadius: Radius.md,
     marginBottom: 6,
     borderWidth: 1,
@@ -232,22 +232,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: Spacing.md,
+    marginTop: 16,
   },
   loadingText: {
     color: Colors.getColor('textSecondary'),
     fontSize: 12,
   },
   footer: {
-    padding: Spacing.lg,
+    padding: 24,
     borderTopWidth: 1,
     borderTopColor: Colors.getColor('borderLight'),
     backgroundColor: Colors.getColor('surface'),
   },
   payBtn: {
     width: '100%',
-    backgroundColor: actionButtonStyles.accept.background,
-    borderColor: actionButtonStyles.accept.borderColor,
+    backgroundColor: Colors.getColor('primary'),
+    borderColor: Colors.getColor('primary'),
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingVertical: 12,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   payBtnText: {
-    color: actionButtonStyles.accept.color,
+    color: '#ffffff',
     fontSize: 13,
     fontWeight: 'bold',
   },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
-});
+};
 
 export default PaymentModal;
 export { PaymentModal };
