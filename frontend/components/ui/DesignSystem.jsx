@@ -10,7 +10,7 @@ export const Colors = {
     surfaceLight: '#fafafa',
     border: '#dee2e6',
     borderLight: '#e9ecef',
-    borderLight2: '#f5f7fa,
+    borderLight2: '#f5f7fa',
     text: '#212529',
     textPrimary: '#1e2130',
     textSecondary: '#6c757d',

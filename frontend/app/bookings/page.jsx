@@ -14,10 +14,10 @@ const formatDate = (date) => new Date(date).toLocaleDateString();
 // Re-export needed constants for consistency with other components
 export { Colors, Spacing, Radius, formatPrice, formatDate };
 
-import { Badge } from '../ui/Badge';
-import { Avatar } from '../ui/Avatar';
-import NavbarV2 from '../NavbarV2';
-import { useAuth } from '../../lib/auth';
+import { Badge } from '../../components/ui/Badge';
+import { Avatar } from '../../components/ui/Avatar';
+import NavbarV2 from '../../components/NavbarV2';
+import { useAuth } from '../../lib/auth.client';
 import API from '../../lib/api';
 
 const BookingsPage = () => {

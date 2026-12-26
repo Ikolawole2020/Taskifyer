@@ -1,0 +1,25 @@
+import { Colors, Spacing, Radius, formatPrice, formatDate } from '../components/ui/DesignSystem';
+
+export { Colors, Spacing, Radius, formatPrice, formatDate };
+
+// Export helper functions for consistent theming
+export const getColor = (colorName, theme = 'light') => {
+  const colorMap = {
+    background: () => (theme === 'dark' ? '#111827' : '#f8f9fa'),
+    surface: () => (theme === 'dark' ? '#1a2232' : '#ffffff'),
+    text: () => (theme === 'dark' ? '#f8f9fa' : '#212529'),
+    textPrimary: () => (theme === 'dark' ? '#f1f5f9' : '#1e2130'),
+    textSecondary: () => (theme === 'dark' ? '#98a2b3' : '#6c757d'),
+    textMuted: () => (theme === 'dark' ? '#6b7280' : '#868e96'),
+    primary: () => '#8b5cf6',
+    accent: () => '#f59e0b',
+    emerald: () => '#10b981',
+    rose: () => '#ef4444',
+  };
+  return colorMap[colorName] ? colorMap[colorName]() : '#636b5f';
+};
+
+export const getBackgroundColor = (theme) => (theme === 'dark' ? '#111827' : '#f8f9fa');
+export const getSurfaceColor = (theme) => (theme === 'dark' ? '#1a2232' : '#ffffff');
+
+export default { Colors, Spacing, Radius, getColor, getBackgroundColor, getSurfaceColor, formatPrice, formatDate };
