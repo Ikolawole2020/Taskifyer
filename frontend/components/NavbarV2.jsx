@@ -1,5 +1,5 @@
 import React from 'react';
-import { Colors, Spacing, Radius } from '../../components/ui';
+import { Colors, Spacing, Radius } from './ui';
 
 // Web-compatible icon component using SVG paths
 const IoniconsWeb = ({ name, size, color }) => {
