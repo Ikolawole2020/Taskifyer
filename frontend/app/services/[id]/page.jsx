@@ -26,6 +26,9 @@ export default function ServiceDetailPage() {
     customer_note: '',
   });
 
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [processingBooking, setProcessingBooking] = useState(null);
+
   useEffect(() => {
     const fetchService = async () => {
       try {
@@ -51,6 +54,30 @@ export default function ServiceDetailPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const confirmPayment = async () => {
+    try {
+      await API.post(`/bookings/${processingBooking?.id}/payment/`, {
+        status: 'PENDING',
+      });
+      showToast('Booking created successfully!', 'success');
+      setTimeout(() => router.push('/bookings'), 1200);
+    } catch (error) {
+      const data = error.response?.data;
+      let detail =
+        data?.detail ||
+        data?.error ||
+        'Failed to create booking';
+      showToast(detail || 'Failed to create booking', 'error');
+    } finally {
+      setShowPaymentModal(false);
+      setProcessingBooking(null);
+    }
+  };
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+  };
+
   const handleBooking = async (e) => {
     e.preventDefault();
 
@@ -61,43 +88,17 @@ export default function ServiceDetailPage() {
       return;
     }
 
-    setBookingLoading(true);
+    setProcessingBooking({
+      service_id: service.id,
+      title: service.title,
+      price: service.price,
+      scheduled_date: formData.scheduled_date,
+      scheduled_time: formData.scheduled_time,
+      address: formData.address,
+      city: formData.city,
+    });
 
-    try {
-      await API.post('/bookings/', {
-        provider_id: service.provider?.id,
-        service_id: service.id,
-        title: service.title,
-        description: service.description,
-        price: service.price,
-        ...formData,
-      });
-
-      showToast('Booking created successfully!', 'success');
-      setTimeout(() => router.push('/bookings'), 1200);
-    } catch (error) {
-      const data = error.response?.data;
-      let detail =
-        data?.detail ||
-        data?.error ||
-        // DRF field errors come as {field: ["msg"]} — pull the first one out
-        (() => {
-          if (!data || typeof data !== 'object') return null;
-          for (const [key, val] of Object.entries(data)) {
-            if (Array.isArray(val)) return `${key.replace(/_/g, ' ')}: ${val[0]}`;
-            if (typeof val === 'string') return `${key.replace(/_/g, ' ')}: ${val}`;
-          }
-          return null;
-        })() ||
-        getApiErrorMessage(error, 'Failed to create booking. Please try again.');
-      // Nudge users when the provider isn't bookable — always surface a clear message
-      if (/provider.*not verified|provider.*verified|valid pk/i.test(detail)) {
-        detail = 'This provider is not verified yet. Please try another provider.';
-      }
-      showToast(detail, 'error');
-    } finally {
-      setBookingLoading(false);
-    }
+    setShowPaymentModal(true);
   };
 
   const getInitials = (name = '') =>
@@ -371,6 +372,35 @@ export default function ServiceDetailPage() {
                     <span>Confirm & Request Booking</span>
                   )}
                 </button>
+
+                {/* Payment Modal */}
+                {showPaymentModal && (
+                  <div className="fixed inset-0 bg-black/60 backdrop-blur-zxl z-50 flex items-center justify-center p-4">
+                    <div className="bg-slate-950/90 rounded-3xl p-8 w-full max-w-md mx-4 shadow-2xl border border-white/5">
+                      <span className="text-xl text-slate-400 font-bold mb-4 close-modal-btn">✕</span>
+                      <h3 className="text-2xl font-bold text-white mb-4">Confirm Payment</h3>
+                      <p className="text-slate-400 text-sm mb-6">
+                        Please confirm you've sent the payment via bank transfer. An admin will verify and activate your booking.
+                      </p>
+                      <div className="space-y-4">
+                        <button
+                          type="button"
+                          onClick={closePaymentModal}
+                          className="w-full bg-slate-800/50 border border-white/30 rounded-xl px-6 py-3 text-sm font-medium text-slate-300 hover:bg-slate-700 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={confirmPayment}
+                          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-3 rounded-xl transition-colors"
+                        >
+                          I've sent the money
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </form>
             </div>
           </div>
