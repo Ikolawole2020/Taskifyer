@@ -81,7 +81,7 @@ const BookingsPage = () => {
   });
 
   const renderItem = (item) => {
-    const isCustomer = user && b.customer_id === user.id; // simplified
+    const isCustomer = user && item.customer_id === user.id; // simplified
     const statusColor = {
       PENDING: getColor('primary'),
       ACCEPTED: getColor('emerald'),
@@ -103,9 +103,9 @@ const BookingsPage = () => {
           <span style={styles.amount}>₦{formatPrice(item.price)}</span>
         </div>
 
-        <div style={actions(item, isCustomer)}>
+        <div style={styles.actions(item, isCustomer)}>
           {isCustomer && !item.customer_paid && (
-            <button style={styles.payBtn} onPay={() => payBooking(item.id)}>
+            <button style={styles.payBtn} onClick={() => payBooking(item.id)}>
               <span style={styles.payText}>Pay ₦{formatPrice(item.price)}</span>
             </button>
           )}
