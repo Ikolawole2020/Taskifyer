@@ -1,44 +1,70 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import API, { getMediaUrl } from '@/lib/api';
-import { getApiErrorMessage } from '@/lib/errors';
+import API from '@/lib/api';
+import { useAuth } from '@/lib/auth.client';
 import NavbarV2 from '@/components/NavbarV2';
-import Cookies from 'js-cookie';
+
+const STATUS_STYLES = {
+  PENDING: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#fbbf24', border: 'rgba(245, 158, 11, 0.35)' },
+  ACCEPTED: { bg: 'rgba(16, 185, 129, 0.16)', fg: '#34d399', border: 'rgba(16, 185, 129, 0.35)' },
+  COMPLETED: { bg: 'rgba(59, 130, 246, 0.16)', fg: '#60a5fa', border: 'rgba(59, 130, 246, 0.35)' },
+};
 
 export default function BookingDetailPage() {
-  const { id } = useParams();
+  const params = useParams();
+  const id = params?.id;
   const router = useRouter();
+  const { user } = useAuth();
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const [paying, setPaying] = useState(false);
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
 
-  const fetchBooking = async () => {
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast({ show: false, message: '', type: 'success' });
+    }, 4000);
+  }, []);
+
+  const fetchBooking = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
     try {
       const res = await API.get(`/bookings/${id}/`);
-      setBooking(res.data);
+      setBooking(res?.data || null);
     } catch (error) {
       console.error('Error fetching booking:', error);
+      setBooking(null);
       showToast('Failed to load booking details.', 'error');
     } finally {
       setLoading(false);
     }
-  };
-
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type: '' }), 4000);
-  };
+  }, [id, showToast]);
 
   useEffect(() => {
     fetchBooking();
-  }, [id]);
+  }, [fetchBooking]);
 
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
+  const handlePay = async () => {
+    if (!booking || paying) return;
+    setPaying(true);
+    try {
+      await API.post('/payments/', {
+        booking: booking.id,
+        amount: Number(booking.price ?? 0),
+        type: 'customer',
+      });
+      showToast('Payment processed successfully.', 'success');
+      await fetchBooking();
+    } catch (error) {
+      showToast(error?.response?.data?.detail || 'Payment failed.', 'error');
+    } finally {
+      setPaying(false);
+    }
   };
 
   const deleteBooking = async () => {
@@ -47,19 +73,33 @@ export default function BookingDetailPage() {
       await API.post(`/bookings/${id}/cancel/`);
       showToast('Booking deleted successfully!', 'success');
       setTimeout(() => router.push('/bookings'), 1500);
-    } catch (e) {
-      showToast(e?.response?.data?.detail || 'Failed to delete booking', 'error');
+    } catch (error) {
+      showToast(error?.response?.data?.detail || 'Failed to delete booking', 'error');
     }
+  };
+
+  const shellStyle = {
+    minHeight: '100vh',
+    background: 'radial-gradient(circle at top, rgba(59, 130, 246, 0.14), transparent 45%), #071033',
+    color: '#f8fafc',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
   };
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#071033', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div style={shellStyle}>
         <NavbarV2 title="Booking Details" />
-        <div style={{ padding: '20px' }}>
-          <div style={{ border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: '40px', textAlign: 'center' }}>
-            <div style={{ width: '40px', height: '40px', border: '3px solid rgba(139,92,246,0.1)', borderRadius: '50%', margin: '0 auto 16px', animation: 'spin 1s linear infinite' }} />
-            <p style={{ color: '#94a3b8', fontSize: '14px' }}>Loading booking details...</p>
+        <div style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+          <div
+            style={{
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 16,
+              padding: 40,
+              textAlign: 'center',
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            }}
+          >
+            <p style={{ color: '#94a3b8', fontSize: 14, margin: 0 }}>Loading booking details...</p>
           </div>
         </div>
       </div>
@@ -68,13 +108,36 @@ export default function BookingDetailPage() {
 
   if (!booking) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#071033', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div style={shellStyle}>
         <NavbarV2 title="Booking Details" />
-        <div style={{ padding: '20px' }}>
-          <div style={{ border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, padding: '40px', textAlign: 'center' }}>
-            <h2 style={{ color: '#f8fafc', fontSize: '18px' }}>Booking Not Found</h2>
-            <p style={{ color: '#94a3b8', fontSize: '14px' }}>The booking you are looking for is unavailable or may have been removed.</p>
-            <button onClick={() => router.push('/bookings')} style={{ marginTop: '16px', background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(255,255,255,0.1)', color: '#c8a1ff', padding: '8px 16px', borderRadius: 8, fontSize: '13px' }}>
+        <div style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+          <div
+            style={{
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 16,
+              padding: 40,
+              textAlign: 'center',
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            }}
+          >
+            <h2 style={{ color: '#f8fafc', fontSize: 18, margin: '0 0 8px' }}>Booking Not Found</h2>
+            <p style={{ color: '#94a3b8', fontSize: 14, margin: '0 0 18px' }}>
+              The booking you are looking for is unavailable or may have been removed.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.push('/bookings')}
+              style={{
+                background: 'rgba(59, 130, 246, 0.16)',
+                border: '1px solid rgba(96, 165, 250, 0.4)',
+                color: '#93c5fd',
+                padding: '10px 16px',
+                borderRadius: 10,
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
               ← Back to Bookings
             </button>
           </div>
@@ -83,64 +146,215 @@ export default function BookingDetailPage() {
     );
   }
 
-  const isCustomer = Boolean(window && window.user && booking.customer_id === window.user.id);
-  const statusColors = {
-    PENDING: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#f59e0b' },
-    ACCEPTED: { bg: 'rgba(16, 185, 129, 0.16)', fg: '#10b981' },
-    COMPLETED: { bg: 'rgba(148, 163, 184, 0.16)', fg: '#94a3b8' },
+  const isCustomer = Boolean(user && booking.customer_id === user.id);
+  const status = String(booking.status || 'UNKNOWN').toUpperCase();
+  const statusInfo = STATUS_STYLES[status] || {
+    bg: 'rgba(148, 163, 184, 0.16)',
+    fg: '#cbd5e1',
+    border: 'rgba(148, 163, 184, 0.3)',
   };
-  const status = String(booking.status || '').toUpperCase();
-  const statusInfo = statusColors[status] || { bg: 'rgba(148, 163, 184, 0.16)', fg: '#94a3b8' };
+
+  const formattedDate = booking.scheduled_date
+    ? new Date(booking.scheduled_date).toLocaleString()
+    : 'TBD';
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#071033', color: '#f8fafc', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <NavbarV2 title="Booking Details" leftIcon={{ name: 'arrowBack' }} leftAction={() => router.push('/bookings')} />
+    <div style={shellStyle}>
+      <NavbarV2
+        title="Booking Details"
+        leftIcon={{ name: 'arrowBack' }}
+        leftAction={() => router.push('/bookings')}
+      />
 
-      <div style={{ padding: '20px' }}>
-        <div style={{ border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, padding: 24, marginBottom: 24, backgroundColor: 'rgba(15,23,42,0.6)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      {toast.show && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 20,
+            right: 20,
+            zIndex: 60,
+            padding: '12px 16px',
+            borderRadius: 12,
+            fontSize: 13,
+            fontWeight: 600,
+            color: '#f8fafc',
+            backgroundColor: toast.type === 'error' ? 'rgba(220, 38, 38, 0.92)' : 'rgba(16, 185, 129, 0.92)',
+            border: '1px solid rgba(255,255,255,0.18)',
+          }}
+        >
+          {toast.message}
+        </div>
+      )}
+
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+        <div
+          style={{
+            border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 18,
+            padding: 24,
+            marginBottom: 18,
+            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 12,
+              marginBottom: 20,
+            }}
+          >
             <div>
-              <h1 style={{ fontSize: '20px', fontWeight: 700, color: '#f8fafc' }}>{booking.service_title}</h1>
-              <p style={{ fontSize: '12px', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em' }}>Booking #{booking.id}</p>
+              <h1 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                {booking.service_title || 'Booking'}
+              </h1>
+              <p
+                style={{
+                  fontSize: 12,
+                  textTransform: 'uppercase',
+                  color: '#94a3b8',
+                  letterSpacing: '0.06em',
+                  margin: '4px 0 0',
+                }}
+              >
+                Booking #{booking.id}
+              </p>
             </div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, backgroundColor: statusInfo.bg, color: statusInfo.fg, border: `1px solid ${statusInfo.fg}33` }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                backgroundColor: statusInfo.bg,
+                color: statusInfo.fg,
+                border: `1px solid ${statusInfo.border}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
               {status}
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 20 }}>
             <div>
-              <p style={{ fontSize: '12px', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em', marginBottom: '8px' }}>Customer</p>
-              <p style={{ fontSize: '14px', color: '#f8fafc' }}>{booking.customer_name}</p>
-              {booking.customer_email && <p style={{ fontSize: '12px', color: '#94a3b8' }}>Email: {booking.customer_email}</p>}
+              <p style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', margin: '0 0 6px' }}>
+                Customer
+              </p>
+              <p style={{ fontSize: 14, color: '#f8fafc', margin: 0 }}>
+                {booking.customer_name || 'N/A'}
+              </p>
+              {booking.customer_email && (
+                <p style={{ fontSize: 12, color: '#94a3b8', margin: '4px 0 0' }}>
+                  {booking.customer_email}
+                </p>
+              )}
             </div>
             <div>
-              <p style={{ fontSize: '12px', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em', marginBottom: '8px' }}>Scheduled</p>
-              <p style={{ fontSize: '14px', color: '#f8fafc' }}>{booking.scheduled_date}</p>
+              <p style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', margin: '0 0 6px' }}>
+                Scheduled
+              </p>
+              <p style={{ fontSize: 14, color: '#f8fafc', margin: 0 }}>{formattedDate}</p>
             </div>
           </div>
 
-          <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-            <p style={{ fontSize: '12px', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em', marginBottom: '8px' }}>Amount</p>
-            <p style={{ fontSize: '18px', fontWeight: '800', color: '#10b981' }}>₦{Number(booking.price || 0).toLocaleString()}</p>
+          <div
+            style={{
+              marginTop: 20,
+              paddingTop: 18,
+              borderTop: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span style={{ fontSize: 12, textTransform: 'uppercase', color: '#94a3b8' }}>Amount</span>
+            <span style={{ fontSize: 20, fontWeight: 800, color: '#10b981' }}>
+              ₦{Number(booking.price || 0).toLocaleString()}
+            </span>
           </div>
         </div>
 
-        {isCustomer && booking.status !== 'COMPLETED' && (
-          <div style={{ marginTop: '20px', padding: '20px', border: '1px solid rgba(139,92,246,0.2)', borderRadius: 12, backgroundColor: 'rgba(139,92,246,0.05)' }}>
-            <p style={{ fontSize: '12px', textTransform: 'uppercase', color: '#8b5cf6', letterSpacing: '0.05em', marginBottom: '12px' }}>Payment Status</p>
-            <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, backgroundColor: 'rgba(139,92,246,0.1)', color: '#a5f3fc', border: `1px solid rgba(139,92,246,0.3)` }}>
-              {status === 'PENDING' ? 'Pending Payment' : status}
-            </span>
+        {isCustomer && !booking.customer_paid && status !== 'COMPLETED' && (
+          <div
+            style={{
+              marginBottom: 18,
+              padding: 18,
+              border: '1px solid rgba(59, 130, 246, 0.3)',
+              borderRadius: 14,
+              backgroundColor: 'rgba(37, 99, 235, 0.1)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#93c5fd', fontWeight: 700 }}>
+                Payment Status
+              </div>
+              <div style={{ fontSize: 14, color: '#f8fafc', marginTop: 4 }}>Pending Payment</div>
+            </div>
+            <button
+              type="button"
+              onClick={handlePay}
+              disabled={paying}
+              style={{
+                padding: '10px 18px',
+                borderRadius: 10,
+                border: 'none',
+                backgroundColor: '#2563eb',
+                color: '#ffffff',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {paying ? 'Processing...' : `Pay ₦${Number(booking.price || 0).toLocaleString()}`}
+            </button>
           </div>
         )}
 
-        <div style={{ marginTop: '30px', paddingTop: '30px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          <button onClick={() => router.push('/bookings')} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', padding: '8px 16px', borderRadius: 8, fontSize: '13px', cursor: 'pointer' }}>
+        <button
+            type="button"
+            onClick={() => router.push('/bookings')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.14)',
+              color: '#cbd5e1',
+              padding: '10px 16px',
+              borderRadius: 10,
+              fontSize: 13,
+              cursor: 'pointer',
+            }}
+          >
             ← Back to Bookings
           </button>
-          {isCustomer && booking.status !== 'COMPLETED' && booking.status !== 'CANCELLED' && (
-            <button onClick={deleteBooking} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: '16px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', padding: '8px 16px', borderRadius: 8, fontSize: '13px', cursor: 'pointer' }}>
+          {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
+            <button
+              type="button"
+              onClick={deleteBooking}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                marginLeft: 16,
+                background: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                color: '#ef4444',
+                padding: '10px 16px',
+                borderRadius: 10,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
               Delete Booking
             </button>
           )}

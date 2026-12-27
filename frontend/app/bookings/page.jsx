@@ -117,6 +117,7 @@ const BookingsPageContent = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [processingBooking, setProcessingBooking] = useState(null);
   const [handledPromptKey, setHandledPromptKey] = useState('');
+  const [platformAccount, setPlatformAccount] = useState(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -141,6 +142,28 @@ const BookingsPageContent = () => {
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
+
+  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+
+  const showToast = (message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
+  };
+
+  const loadPlatformAccount = async () => {
+    try {
+      const res = await API.get('platform-account/');
+      setPlatformAccount(res.data);
+    } catch (e) {
+      console.warn('Could not load platform account details:', e);
+    }
+  };
+
+  useEffect(() => {
+    if (showPaymentModal) {
+      loadPlatformAccount();
+    }
+  }, [showPaymentModal]);
 
   const requestedBookingId = useMemo(() => {
     const fromQuery =
@@ -213,10 +236,8 @@ const BookingsPageContent = () => {
     if (!processingBooking || confirmingPay) return;
     setConfirmingPay(true);
     try {
-      await API.post(`bookings/${processingBooking.id}/payment/`, {
-        status: 'PENDING',
-      });
-      alert('Payment confirmed. Status updated to Pending.');
+      await API.post(`bookings/${processingBooking.id}/record_payment/`);
+      alert('Payment recorded. Status updated to Pending for confirmation.');
       await loadBookings();
       setShowPaymentModal(false);
       setProcessingBooking(null);
@@ -224,6 +245,17 @@ const BookingsPageContent = () => {
       alert(e?.response?.data?.detail || 'Failed to update payment status');
     } finally {
       setConfirmingPay(false);
+    }
+  };
+
+  const deleteBooking = async (id) => {
+    if (!confirm('Are you sure you want to delete this booking?')) return;
+    try {
+      await API.post(`bookings/${id}/cancel/`);
+      await loadBookings();
+      showToast('Booking deleted successfully!', 'success');
+    } catch (e) {
+      alert(e?.response?.data?.detail || 'Failed to delete booking');
     }
   };
 
@@ -342,6 +374,21 @@ const BookingsPageContent = () => {
                   >
                     View Details
                   </button>
+                  {item.status !== 'PENDING' && item.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      style={{
+                        ...toPlainStyle(styles.payBtn),
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        color: '#ef4444',
+                        borderColor: '#dc2626',
+                        marginTop: 8,
+                      }}
+                      onClick={() => deleteBooking(item.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -356,6 +403,21 @@ const BookingsPageContent = () => {
             <div style={toPlainStyle(styles.paymentModalMeta)}>
               {processingBooking.service_title || 'Service Booking'} •{' '}
               <strong>{formatPrice(processingBooking.price)}</strong>
+            </div>
+            <div className="text-slate-400 text-sm mb-4" style={{ padding: '0 24px' }}>
+              <strong>Platform Account Details:</strong>
+              <br />
+              {platformAccount ? (
+                <>
+                  <span style={{ color: '#f8fafc' }}>Account Name: {platformAccount.accountName || platformAccount.bankName || 'Platform Account'}</span>
+                  <br />
+                  <span style={{ color: '#f8fafc' }}>Account Number: {platformAccount.accountNumber || '0123456789'}</span>
+                  <br />
+                  <span style={{ color: '#f8fafc' }}>Bank: {platformAccount.bankName || 'Bank'}</span>
+                </>
+              ) : (
+                <span style={{ color: '#94a3b8' }}>Loading account details...</span>
+              )}
             </div>
             <div style={toPlainStyle(styles.paymentModalActions)}>
               <button
