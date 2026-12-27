@@ -9,3 +9,5 @@ export { default as Card } from './Card';
 export { Badge, StatusBadge, VerifiedBadge, RoleBadge } from './Badge';
 export { Avatar, AvatarGroup } from './Avatar';
 export { Modal, AlertDialog, Toast } from './Modal';
+// Color and spacing system
+export { Colors, Spacing, Radius, Shadow, getBackgroundColor, getSurfaceColor, getColor } from './DesignSystem';

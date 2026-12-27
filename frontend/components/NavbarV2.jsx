@@ -1,5 +1,5 @@
 import React from 'react';
-import { Colors, Spacing, Radius } from './ui';
+import { Colors, Spacing, Radius, getSurfaceColor, getColor } from './ui';
 
 // Web-compatible icon component using SVG paths
 const IoniconsWeb = ({ name, size, color }) => {
@@ -37,10 +37,10 @@ const NavbarV2 = ({
   hideStatusBar = false,
   ...rest 
 }) => {
-  const backgroundColor = Colors.getSurfaceColor(theme);
-  const textColor = Colors.getColor('text', theme);
-  const textSecondary = Colors.getColor('textSecondary', theme);
-  const borderColor = Colors.getColor('borderLight', theme);
+  const backgroundColor = getSurfaceColor(theme);
+  const textColor = getColor('text', theme);
+  const textSecondary = getColor('textSecondary', theme);
+  const borderColor = getColor('borderLight', theme);
 
   return (
     <div style={styles.container} {...rest}>
@@ -81,9 +81,9 @@ const styles = {
   container: {
     paddingTop: 24, // Fixed padding for web
     height: 56,
-    backgroundColor: Colors.getColor('surface'),
+    backgroundColor: getColor('surface'),
     borderBottomWidth: 1,
-    borderBottomColor: Colors.getColor('borderLight'),
+    borderBottomColor: getColor('borderLight'),
     ...{ boxShadow: '0 2px 4px rgba(0,0,0,0.1)' },
     zIndex: 100,
     display: 'flex',
@@ -106,7 +106,7 @@ const styles = {
   title: {
     fontSize: 18,
     fontWeight: 700,
-    color: Colors.getColor('textPrimary'),
+    color: getColor('textPrimary'),
     marginLeft: 8,
     ...{ boxShadow: '0 2px 4px rgba(0,0,0,0.1)' },
   },
