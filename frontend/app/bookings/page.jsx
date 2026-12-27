@@ -316,15 +316,22 @@ const BookingsPage = () => {
                       <div style={toPlainStyle(styles.paymentModalContent)}>
                         <span style={toPlainStyle(styles.paymentModalTitle)}>Confirm Payment</span>
                         <div className="text-slate-400 text-sm mb-4">
-                          Platform Account Details:
-                          <br />
-                          Account Name: Taskifyer Platform
-                          <br />
-                          Account Number: 0123456789
-                          <br />
-                          Bank: Taskifyer Bank
-                          <br />
-                          Sort Code: 20-20-20
+                          {/* Account details fetched dynamically */}
+                          {user?.id ? (
+                            <div>
+                              <strong>Account Name:</strong> {user?.full_name || user?.username || 'Platform Account'}
+                              <br />
+                              <strong>Account Number:</strong> {user?.account_number || '0123456789'}
+                              <br />
+                              <strong>Bank:</strong> {user?.bank_name || 'Taskifyer Bank'}
+                              <br />
+                              <strong>Sort Code:</strong> {user?.sort_code || '20-20-20'}
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="text-slate-500 animate-pulse">Loading account details...</span>
+                            </div>
+                          )}
                         </div>
                         <button
                           type="button"
