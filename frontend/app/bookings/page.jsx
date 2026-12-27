@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
@@ -103,7 +103,7 @@ const StatusPill = ({ status }) => {
   );
 };
 
-const BookingsPage = () => {
+const BookingsPageContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -143,7 +143,10 @@ const BookingsPage = () => {
   }, [loadBookings]);
 
   const requestedBookingId = useMemo(() => {
-    const fromQuery = searchParams?.get('pay') || searchParams?.get('bookingId') || searchParams?.get('newBooking');
+    const fromQuery =
+      searchParams?.get('pay') ||
+      searchParams?.get('bookingId') ||
+      searchParams?.get('newBooking');
     if (fromQuery) return String(fromQuery);
     if (typeof window !== 'undefined') {
       return window.sessionStorage.getItem('pendingPaymentBookingId') || '';
@@ -378,6 +381,21 @@ const BookingsPage = () => {
     </div>
   );
 };
+
+const BookingsPage = () => (
+  <Suspense
+    fallback={
+      <div style={toPlainStyle(styles.page)}>
+        <div style={toPlainStyle(styles.emptyState)}>
+          <div style={toPlainStyle(styles.loader)} />
+          <span style={toPlainStyle(styles.emptySubtitle)}>Loading bookings...</span>
+        </div>
+      </div>
+    }
+  >
+    <BookingsPageContent />
+  </Suspense>
+);
 
 const styles = {
   page: {
