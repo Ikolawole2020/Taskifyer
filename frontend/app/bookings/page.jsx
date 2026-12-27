@@ -286,7 +286,7 @@ const BookingsPage = () => {
                     <button
                       type="button"
                       style={toPlainStyle(styles.payBtn)}
-                      disabled={payingId === item.id || showPaymentModal}
+                      disabled={showPaymentModal}
                       onClick={() => payBooking(item)}
                     >
                       {payingId === item.id ? 'Processing...' : showPaymentModal ? 'Processing payment...' : `Pay ${formatPrice(item.price)}`}
@@ -295,7 +295,7 @@ const BookingsPage = () => {
                   {showPaymentModal && (
                     <div style={toPlainStyle(styles.paymentModal)}>
                       <div style={toPlainStyle(styles.paymentModalContent)}>
-                        <span style={toPlainStyle(styles.paymentModalTitle)}}>Confirm Payment</span>
+                        <span style={toPlainStyle(styles.paymentModalTitle)}>Confirm Payment</span>
                         <button
                           type="button"
                           style={toPlainStyle(styles.paymentModalCancel)}
@@ -312,7 +312,6 @@ const BookingsPage = () => {
                         </button>
                       </div>
                     </div>
-                  )}
                   )}
                   <button
                     type="button"
