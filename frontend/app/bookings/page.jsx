@@ -279,13 +279,6 @@ const BookingsPage = () => {
                     <button
                       type="button"
                       style={toPlainStyle(styles.payBtn)}
-                      disabled={payingId === item.id}
-                      onClick={() => payBooking(item)}
-                    >
-                      {isCustomer && !item.customer_paid && (
-                    <button
-                      type="button"
-                      style={toPlainStyle(styles.payBtn)}
                       disabled={showPaymentModal}
                       onClick={() => payBooking(item)}
                     >
