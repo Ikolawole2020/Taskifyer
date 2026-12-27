@@ -47,6 +47,7 @@ const Avatar = ({
 
   return (
     <div
+      className={className}
       style={[
         {
           width: sizeValue,
@@ -63,7 +64,6 @@ const Avatar = ({
           fontWeight: 700,
           color: '#ffffff',
         },
-        className,
       ]}
       {...props}
     >
@@ -97,3 +97,34 @@ Avatar.defaultProps = {
 
 export default Avatar;
 export { Avatar };
+
+// Sub-component exports
+export const AvatarGroup = ({ children, size = 'md', ...props }) => {
+  const sizes = {
+    sm: 32,
+    md: 40,
+    lg: 48,
+    xl: 64,
+  };
+  const sizeValue = sizes[size] || sizes.md;
+
+  return (
+    <div
+      style={[
+        {
+          width: sizeValue * 1.2,
+          height: sizeValue * 1.2,
+          borderRadius: 999,
+          overflow: 'hidden',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+        },
+        props.className,
+      ]}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+};

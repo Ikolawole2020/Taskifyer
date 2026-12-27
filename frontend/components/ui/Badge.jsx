@@ -40,6 +40,7 @@ const Badge = ({ text, variant = 'default', size = 'md', className, ...props }) 
 
   return (
     <span
+      className={className}
       style={[
         {
           display: 'inline-flex',
@@ -54,7 +55,6 @@ const Badge = ({ text, variant = 'default', size = 'md', className, ...props }) 
           borderWidth: 1,
           ...variantStyles,
         },
-        className,
       ]}
       {...props}
     >
@@ -70,3 +70,8 @@ Badge.defaultProps = {
 
 export default Badge;
 export { Badge };
+
+// Sub-component exports
+export const StatusBadge = (props) => <Badge variant="error" {...props} />;
+export const VerifiedBadge = (props) => <Badge variant="success" {...props} />;
+export const RoleBadge = (props) => <Badge variant="primary" {...props} />;
