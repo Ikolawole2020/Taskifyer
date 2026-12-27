@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRouter } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 // DesignSystem imports
 import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
