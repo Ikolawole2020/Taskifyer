@@ -158,6 +158,8 @@ const BookingsPage = () => {
   const payBooking = async (booking) => {
     setProcessingBooking(booking);
     setShowPaymentModal(true);
+    // Small delay to ensure state update is processed
+    await new Promise(resolve => setTimeout(resolve, 100));
   };
 
   const closePaymentModal = () => {
