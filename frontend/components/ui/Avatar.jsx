@@ -48,8 +48,7 @@ const Avatar = ({
   return (
     <div
       className={className}
-      style={[
-        {
+      style={{
           width: sizeValue,
           height: sizeValue,
           borderRadius: 999,
@@ -63,8 +62,7 @@ const Avatar = ({
           fontSize: sizeValue * 0.4,
           fontWeight: 700,
           color: '#ffffff',
-        },
-      ]}
+        }}
       {...props}
     >
       {src ? (
@@ -77,14 +75,14 @@ const Avatar = ({
           }}
         />
       ) : (
-        <Text
+        <span
           style={{
             width: sizeValue,
             height: sizeValue,
           }}
         >
           {name?.charAt(0) || 'U'}
-        </Text>
+        </span>
       )}
     </div>
   );
@@ -110,8 +108,7 @@ export const AvatarGroup = ({ children, size = 'md', ...props }) => {
 
   return (
     <div
-      style={[
-        {
+      style={{
           width: sizeValue * 1.2,
           height: sizeValue * 1.2,
           borderRadius: 999,
@@ -119,9 +116,7 @@ export const AvatarGroup = ({ children, size = 'md', ...props }) => {
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-        },
-        props.className,
-      ]}
+        }}
       {...props}
     >
       {children}
