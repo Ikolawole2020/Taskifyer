@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
 import NavbarV2 from '../../components/NavbarV2';
@@ -103,8 +103,9 @@ const StatusPill = ({ status }) => {
   );
 };
 
-const BookingsPage = () => {
+const BookingsPageContent = () => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
 
   const [bookings, setBookings] = useState([]);
@@ -112,9 +113,10 @@ const BookingsPage = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [payingId, setPayingId] = useState(null);
+  const [confirmingPay, setConfirmingPay] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [processingBooking, setProcessingBooking] = useState(null);
+  const [handledPromptKey, setHandledPromptKey] = useState('');
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -126,9 +128,11 @@ const BookingsPage = () => {
         ? payload
         : payload?.results || payload?.bookings || [];
       setBookings(list);
+      return list;
     } catch (error) {
       console.warn('Error loading bookings:', error);
       setErrorMsg('Could not load bookings. Please try again.');
+      return [];
     } finally {
       setLoading(false);
     }
@@ -137,6 +141,45 @@ const BookingsPage = () => {
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
+
+  const requestedBookingId = useMemo(() => {
+    const fromQuery =
+      searchParams?.get('pay') ||
+      searchParams?.get('bookingId') ||
+      searchParams?.get('newBooking');
+    if (fromQuery) return String(fromQuery);
+    if (typeof window !== 'undefined') {
+      return window.sessionStorage.getItem('pendingPaymentBookingId') || '';
+    }
+    return '';
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (loading || !bookings.length) return;
+
+    const promptKey = requestedBookingId || 'auto-unpaid';
+    if (handledPromptKey === promptKey) return;
+
+    let target = null;
+    if (requestedBookingId) {
+      target = bookings.find((b) => String(b.id) === String(requestedBookingId)) || null;
+    } else if (searchParams?.get('checkout') === '1') {
+      target =
+        bookings.find((b) => {
+          const isCustomer = !user || b.customer_id === user.id;
+          return isCustomer && !b.customer_paid;
+        }) || null;
+    }
+
+    if (target && !target.customer_paid) {
+      setProcessingBooking(target);
+      setShowPaymentModal(true);
+      setHandledPromptKey(promptKey);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('pendingPaymentBookingId');
+      }
+    }
+  }, [loading, bookings, requestedBookingId, searchParams, user, handledPromptKey]);
 
   const filteredBookings = bookings.filter((b) => {
     const status = String(b.status || '').toUpperCase();
@@ -155,17 +198,20 @@ const BookingsPage = () => {
     return matchesFilter && matchesSearch;
   });
 
-  const payBooking = async (booking) => {
+  const payBooking = (booking) => {
     setProcessingBooking(booking);
     setShowPaymentModal(true);
   };
 
   const closePaymentModal = () => {
+    if (confirmingPay) return;
     setShowPaymentModal(false);
     setProcessingBooking(null);
   };
 
   const confirmPayment = async () => {
+    if (!processingBooking || confirmingPay) return;
+    setConfirmingPay(true);
     try {
       await API.post(`bookings/${processingBooking.id}/payment/`, {
         status: 'PENDING',
@@ -176,6 +222,8 @@ const BookingsPage = () => {
       setProcessingBooking(null);
     } catch (e) {
       alert(e?.response?.data?.detail || 'Failed to update payment status');
+    } finally {
+      setConfirmingPay(false);
     }
   };
 
@@ -201,14 +249,12 @@ const BookingsPage = () => {
     { key: 'completed', label: 'Completed', icon: 'check-square' },
   ];
 
-  const textColor = safeColor('text', '#f8fafc');
   const mutedColor = safeColor('textMuted', '#94a3b8');
-  const primaryColor = safeColor('primary', '#8b5cf6');
 
   return (
     <div style={toPlainStyle(styles.page)}>
-      <NavbarV2 
-        title="Bookings" 
+      <NavbarV2
+        title="Bookings"
         leftIcon={{ name: 'arrowBack' }}
         leftAction={() => router.push('/')}
       />
@@ -227,7 +273,9 @@ const BookingsPage = () => {
                 onClick={() => setFilter(tab.key)}
               >
                 <IoniconsWeb name={tab.icon} size={15} color={active ? '#fff' : mutedColor} />
-                <span style={mergeStyles(styles.filterText, active ? styles.filterTextActive : null)}>{tab.label}</span>
+                <span style={mergeStyles(styles.filterText, active ? styles.filterTextActive : null)}>
+                  {tab.label}
+                </span>
               </button>
             );
           })}
@@ -265,6 +313,8 @@ const BookingsPage = () => {
         ) : (
           filteredBookings.map((item) => {
             const isCustomer = Boolean(user && item.customer_id === user.id);
+            const isThisBookingPaying = confirmingPay && processingBooking?.id === item.id;
+
             return (
               <div style={toPlainStyle(styles.bookingCard)} key={item.id}>
                 <div style={toPlainStyle(styles.header)}>
@@ -290,10 +340,10 @@ const BookingsPage = () => {
                     <button
                       type="button"
                       style={toPlainStyle(styles.payBtn)}
-                      disabled={showPaymentModal}
+                      disabled={isThisBookingPaying}
                       onClick={() => payBooking(item)}
                     >
-                      {payingId === item.id ? 'Processing...' : showPaymentModal ? 'Processing payment...' : `Pay ${formatPrice(item.price)}`}
+                      {isThisBookingPaying ? 'Processing...' : `Pay ${formatPrice(item.price)}`}
                     </button>
                   )}
                   {item.status !== 'PENDING' && (
@@ -311,66 +361,74 @@ const BookingsPage = () => {
                       Delete
                     </button>
                   )}
-                  {showPaymentModal && (
-                    <div style={toPlainStyle(styles.paymentModal)}>
-                      <div style={toPlainStyle(styles.paymentModalContent)}>
-                        <span style={toPlainStyle(styles.paymentModalTitle)}>Confirm Payment</span>
-                        <div className="text-slate-400 text-sm mb-4">
-                          {/* Account details fetched dynamically */}
-                          {user?.id ? (
-                            <div>
-                              <strong>Account Name:</strong> {user?.full_name || user?.username || 'Platform Account'}
-                              <br />
-                              <strong>Account Number:</strong> {user?.account_number || '0123456789'}
-                              <br />
-                              <strong>Bank:</strong> {user?.bank_name || 'Taskifyer Bank'}
-                              <br />
-                              <strong>Sort Code:</strong> {user?.sort_code || '20-20-20'}
-                            </div>
-                          ) : (
-                            <div>
-                              <span className="text-slate-500 animate-pulse">Loading account details...</span>
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          style={toPlainStyle(styles.paymentModalCancel)}
-                          onClick={closePaymentModal}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          style={toPlainStyle(styles.paymentModalConfirm)}
-                          onClick={confirmPayment}
-                        >
-                          I've sent the money
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    style={toPlainStyle(styles.detailsBtn)}
-                    onClick={() => viewDetails(item.id)}
-                  >
-                    View Details
-                  </button>
-                </div>
+                  {showPaymentModal && processingBooking && (
               </div>
             );
           })
         )}
       </div>
+
+      {showPaymentModal && processingBooking && (
+        <div style={toPlainStyle(styles.paymentModal)} onClick={closePaymentModal}>
+          <div style={toPlainStyle(styles.paymentModalContent)} onClick={(e) => e.stopPropagation()}>
+            <div style={toPlainStyle(styles.paymentModalTitle)}>Confirm Payment</div>
+            <div style={toPlainStyle(styles.paymentModalMeta)}>
+              {processingBooking.service_title || 'Service Booking'} •{' '}
+              <strong>{formatPrice(processingBooking.price)}</strong>
+            </div>
+            <div className="text-slate-400 text-sm mb-4">
+              <strong>Account Name:</strong> {user?.full_name || user?.username || 'Platform Account'}
+              <br />
+              <strong>Account Number:</strong> {user?.account_number || '0123456789'}
+              <br />
+              <strong>Bank:</strong> {user?.bank_name || 'Taskifyer Bank'}
+              <br />
+              <strong>Sort Code:</strong> {user?.sort_code || '20-20-20'}
+            </div>
+            <div style={toPlainStyle(styles.paymentModalActions)}>
+              <button
+                type="button"
+                style={toPlainStyle(styles.paymentModalCancel)}
+                disabled={confirmingPay}
+                onClick={closePaymentModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                style={toPlainStyle(styles.paymentModalConfirm)}
+                disabled={confirmingPay}
+                onClick={confirmPayment}
+              >
+                {confirmingPay ? 'Confirming...' : "I've sent the money"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
+const BookingsPage = () => (
+  <Suspense
+    fallback={
+      <div style={toPlainStyle(styles.page)}>
+        <div style={toPlainStyle(styles.emptyState)}>
+          <div style={toPlainStyle(styles.loader)} />
+          <span style={toPlainStyle(styles.emptySubtitle)}>Loading bookings...</span>
+        </div>
+      </div>
+    }
+  >
+    <BookingsPageContent />
+  </Suspense>
+);
+
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#071033', // Deep blue background to match site
+    backgroundColor: '#071033',
     color: '#f8fafc',
     fontFamily: 'system-ui, -apple-system, sans-serif',
   },
@@ -555,54 +613,59 @@ const styles = {
   },
   paymentModal: {
     position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    inset: 0,
+    backgroundColor: 'rgba(2, 6, 23, 0.78)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 16,
     zIndex: 1000,
   },
   paymentModalContent: {
     backgroundColor: '#111827',
+    border: '1px solid rgba(255, 255, 255, 0.14)',
     padding: 24,
     borderRadius: 16,
-    width: 90,
-    maxWidth: 90,
+    width: '100%',
+    maxWidth: 400,
     textAlign: 'center',
   },
   paymentModalTitle: {
     fontSize: 18,
     fontWeight: 700,
     color: '#f8fafc',
-    marginBottom: 16,
+    marginBottom: 8,
+  },
+  paymentModalMeta: {
+    fontSize: 14,
+    color: '#cbd5e1',
+    marginBottom: 20,
+  },
+  paymentModalActions: {
+    display: 'flex',
+    gap: 10,
   },
   paymentModalCancel: {
-    width: '50%',
+    flex: 1,
     backgroundColor: 'transparent',
     color: '#94a3b8',
-    padding: '8px',
-    borderRadius: 8,
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    marginRight: 8,
+    padding: '10px 12px',
+    borderRadius: 10,
+    border: '1px solid rgba(255, 255, 255, 0.14)',
     fontSize: 13,
     fontWeight: 600,
     cursor: 'pointer',
-    marginBottom: 8,
   },
   paymentModalConfirm: {
-    width: '50%',
+    flex: 1,
     backgroundColor: '#8b5cf6',
     color: '#ffffff',
-    padding: '8px',
-    borderRadius: 8,
+    padding: '10px 12px',
+    borderRadius: 10,
     border: 'none',
     fontSize: 13,
     fontWeight: 700,
     cursor: 'pointer',
-    marginBottom: 8,
   },
 };
 
