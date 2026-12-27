@@ -318,7 +318,7 @@ const styles = {
       fontSize: 11,
       fontWeight: 600,
     },
-  },
+  }),
   emptyState: {
     flex: 1,
     justifyContent: 'center',
