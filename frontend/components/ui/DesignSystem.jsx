@@ -1,4 +1,10 @@
 // Color palette: indigo-violet primary, amber-gold accent, emerald success, rose error
+
+// Utility for merging class names (filters falsy values)
+export function cn(...classes) {
+  return classes.filter(Boolean).join(' ');
+}
+
 export const Colors = {
   // Light mode
   light: {
