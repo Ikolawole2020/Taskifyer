@@ -179,6 +179,17 @@ const BookingsPage = () => {
     }
   };
 
+  const deleteBooking = async (id) => {
+    if (!confirm('Are you sure you want to delete this booking?')) return;
+    try {
+      await API.delete(`bookings/${id}/`);
+      await loadBookings();
+      showToast('Booking deleted successfully!', 'success');
+    } catch (e) {
+      alert(e?.response?.data?.detail || 'Failed to delete booking');
+    }
+  };
+
   const viewDetails = (id) => {
     router.push(`/bookings/${id}`);
   };
@@ -285,10 +296,36 @@ const BookingsPage = () => {
                       {payingId === item.id ? 'Processing...' : showPaymentModal ? 'Processing payment...' : `Pay ${formatPrice(item.price)}`}
                     </button>
                   )}
+                  {item.status !== 'PENDING' && (
+                    <button
+                      type="button"
+                      style={{
+                        ...toPlainStyle(styles.payBtn),
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        color: '#ef4444',
+                        borderColor: '#dc2626',
+                        marginLeft: 8,
+                      }}
+                      onClick={() => deleteBooking(item.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                   {showPaymentModal && (
                     <div style={toPlainStyle(styles.paymentModal)}>
                       <div style={toPlainStyle(styles.paymentModalContent)}>
                         <span style={toPlainStyle(styles.paymentModalTitle)}>Confirm Payment</span>
+                        <div className="text-slate-400 text-sm mb-4">
+                          Platform Account Details:
+                          <br />
+                          Account Name: Taskifyer Platform
+                          <br />
+                          Account Number: 0123456789
+                          <br />
+                          Bank: Taskifyer Bank
+                          <br />
+                          Sort Code: 20-20-20
+                        </div>
                         <button
                           type="button"
                           style={toPlainStyle(styles.paymentModalCancel)}
