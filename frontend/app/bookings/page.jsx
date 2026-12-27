@@ -113,6 +113,8 @@ const BookingsPage = () => {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [payingId, setPayingId] = useState(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [processingBooking, setProcessingBooking] = useState(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -154,19 +156,26 @@ const BookingsPage = () => {
   });
 
   const payBooking = async (booking) => {
-    setPayingId(booking.id);
+    setProcessingBooking(booking);
+    setShowPaymentModal(true);
+  };
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false);
+    setProcessingBooking(null);
+  };
+
+  const confirmPayment = async () => {
     try {
-      await API.post('payments/', {
-        booking: booking.id,
-        amount: Number(booking.price ?? 0),
-        type: 'customer',
+      await API.post(`bookings/${processingBooking.id}/payment/`, {
+        status: 'PENDING',
       });
-      alert('Payment processed successfully');
+      alert('Payment confirmed. Status updated to Pending.');
       await loadBookings();
+      setShowPaymentModal(false);
+      setProcessingBooking(null);
     } catch (e) {
-      alert(e?.response?.data?.detail || 'Payment failed');
-    } finally {
-      setPayingId(null);
+      alert(e?.response?.data?.detail || 'Failed to update payment status');
     }
   };
 
@@ -273,8 +282,37 @@ const BookingsPage = () => {
                       disabled={payingId === item.id}
                       onClick={() => payBooking(item)}
                     >
-                      {payingId === item.id ? 'Processing...' : `Pay ${formatPrice(item.price)}`}
+                      {isCustomer && !item.customer_paid && (
+                    <button
+                      type="button"
+                      style={toPlainStyle(styles.payBtn)}
+                      disabled={payingId === item.id || showPaymentModal}
+                      onClick={() => payBooking(item)}
+                    >
+                      {payingId === item.id ? 'Processing...' : showPaymentModal ? 'Processing payment...' : `Pay ${formatPrice(item.price)}`}
                     </button>
+                  )}
+                  {showPaymentModal && (
+                    <div style={toPlainStyle(styles.paymentModal)}>
+                      <div style={toPlainStyle(styles.paymentModalContent)}>
+                        <span style={toPlainStyle(styles.paymentModalTitle)}}>Confirm Payment</span>
+                        <button
+                          type="button"
+                          style={toPlainStyle(styles.paymentModalCancel)}
+                          onClick={closePaymentModal}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          style={toPlainStyle(styles.paymentModalConfirm)}
+                          onClick={confirmPayment}
+                        >
+                          I've sent the money
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   )}
                   <button
                     type="button"
@@ -478,6 +516,57 @@ const styles = {
     borderTop: '3px solid #8b5cf6',
     borderRadius: '50%',
     animation: 'spin 1s linear infinite',
+  },
+  paymentModal: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+  },
+  paymentModalContent: {
+    backgroundColor: '#111827',
+    padding: 24,
+    borderRadius: 16,
+    width: 90,
+    maxWidth: 90,
+    textAlign: 'center',
+  },
+  paymentModalTitle: {
+    fontSize: 18,
+    fontWeight: 700,
+    color: '#f8fafc',
+    marginBottom: 16,
+  },
+  paymentModalCancel: {
+    width: '50%',
+    backgroundColor: 'transparent',
+    color: '#94a3b8',
+    padding: '8px',
+    borderRadius: 8,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    marginRight: 8,
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    marginBottom: 8,
+  },
+  paymentModalConfirm: {
+    width: '50%',
+    backgroundColor: '#8b5cf6',
+    color: '#ffffff',
+    padding: '8px',
+    borderRadius: 8,
+    border: 'none',
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: 'pointer',
+    marginBottom: 8,
   },
 };
 
