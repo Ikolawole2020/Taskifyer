@@ -1,32 +1,61 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
-// DesignSystem imports
 import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
-
-// Define formatPrice and formatDate helpers
-const formatPrice = (price) => `₦${price}`;
-const formatDate = (date) => new Date(date).toLocaleDateString();
-
-// Re-export needed constants for consistency with other components
-export { Colors, Spacing, Radius, formatPrice, formatDate };
-
-import { Badge } from '../../components/ui/Badge';
-import { Avatar } from '../../components/ui/Avatar';
 import NavbarV2 from '../../components/NavbarV2';
 import { useAuth } from '../../lib/auth.client';
 import API from '../../lib/api';
 
-// Web-compatible icon component - uses SVG paths instead of Ionicons
-const IoniconsWeb = ({ name, size, color }) => {
+const formatPrice = (price) => {
+  const num = Number(price ?? 0);
+  return `₦${Number.isFinite(num) ? num.toLocaleString() : '0'}`;
+};
+
+const formatDate = (date) => {
+  if (!date) return 'TBD';
+  const d = new Date(date);
+  return Number.isNaN(d.getTime()) ? String(date) : d.toLocaleDateString();
+};
+
+export { Colors, Spacing, Radius, formatPrice, formatDate };
+
+const toPlainStyle = (value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const clean = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (v !== undefined && v !== null && typeof v !== 'object') {
+      clean[k] = v;
+    }
+  }
+  return clean;
+};
+
+const mergeStyles = (...values) => {
+  const out = {};
+  for (const val of values) {
+    const plain = toPlainStyle(val);
+    if (plain) Object.assign(out, plain);
+  }
+  return out;
+};
+
+const safeColor = (key, fallback) => {
+  const val = getColor(key);
+  return typeof val === 'string' && val.trim() ? val : fallback;
+};
+
+const IoniconsWeb = ({ name, size = 16, color = 'currentColor' }) => {
   const iconMap = {
-    grid: 'M3 3v2h2M3 8v2h2M3 13v2h2M18 3h-2v2M18 8h-2v2M18 13h-2v2M9 3v2h2M9 8v2h2M9 13v2h2M3 3h18M3 18h18M3 15H12v-2H3v2zm0-7h18v-2H3v2zm0 7h12v-2h-2v2zM9 10v5h2v-5H9zm7 3h2v2h-2v-2zm-7 0h2v2H2v-2zm0-7h2v-2H2v2zm7 0h2v2h-2V3z',
-    clock: 'M12 7v6l4 3-4 3v-6c0-2.2-1.8-4-4-4s-4 2-4 4v6l-4-3 4-3v6c0 2.2 1.8 4 4 4s4-2 4-4v-6l4 3-4-3zM12 3V1c2.2 0 4 1.8 4 4v6H4V7zm0 0V1c2.2 0 4 1.8 4 4v6h8V3z',
-    'check-circle': 'M4.95 2.75a2 2 0 0 1 2.2 1.76h10.1a2 2 0 0 1 1.7 2.26l-3.25 5.23a2 2 0 0 1-2.2 1.25H4.95a2 2 0 0 1-1.95-2.04l3.17-5.06zM15.14 7l-2.12 3.18a1 1 0 0 0 .6 1.63l1.93.95a1 1 0 0 1 1.23.7l1.34-1.88q.12-.08.12-.11zM4.95 15.25a2 2 0 0 1 2.2 1.76h6.3a2 2 0 0 1 1.7 2.25l-2.13 3.47a2 2 0 0 1-2.2 1.25H4.95a2 2 0 0 1-1.95-2.04l2.12-3.45zM9.86 22l-1.64-2.46c-.13-.1-.13-.26 0-.36l1.58-2.37a1 1 0 0 1 .6-.76l1.56.68q.14.03.28.06t.23.01l1.64-2.17a1 1 0 0 1 .5-.5l-.69-1.35q-.06-.12-.08-.26zM15.14 19l-2.12-3.18a1 1 0 0 0-.6-1.63l1.93-.95a1 1 0 0 1 1.23.7l1.34 1.88q.12.08.12.11z',
-    'search-outline': 'M21.5 16.5a2.12 2.12 0 0 1-2.12-2.12H5.25a2.12 2.12 0 0 1 0-4.24h3.43L2.06 5.75a2 2 0 0 0-2.96 2.05 2 2 0 0 0 .68 3.39l2.24 3.35 5.36-8a2 2 0 0 1 2.85-.36h3.46a2 2 0 0 1 1.81 1.88l3.15 5.33 1.19-1.75a2 2 0 0 0 1.19-2.6H25.75a2.12 2.12 0 0 1-2.12 2.12zM5.25 21.5a4.25 4.25 0 1 1 0-8.5 4.25 4.25 0 0 1 0 8.5z',
-    checkSquare: 'M12 3v2h38v-2zM12 7v10h38v-2M5 12h14M5 18h14M5 6h14',
+    grid: 'M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z',
+    clock: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 11h-5v-2h3V6h2z',
+    'check-circle':
+      'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-1 14-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10z',
+    'check-square':
+      'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14-4-4 1.4-1.4L10 14.2l6.6-6.6L18 9z',
+    'search-outline':
+      'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7 14 5 12 5 9.5S7 5 9.5 5 14 7 14 9.5 12 14 9.5 14z',
   };
 
   const path = iconMap[name];
@@ -37,98 +66,107 @@ const IoniconsWeb = ({ name, size, color }) => {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="currentColor"
-      style={{ width: size, height: size }}
+      fill={typeof color === 'string' ? color : 'currentColor'}
+      style={{ flexShrink: 0 }}
     >
       <path d={path} />
     </svg>
   );
 };
 
+const StatusPill = ({ status }) => {
+  const normalized = String(status || 'UNKNOWN').toUpperCase();
+  const palette = {
+    PENDING: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#f59e0b' },
+    ACCEPTED: { bg: 'rgba(16, 185, 129, 0.16)', fg: '#10b981' },
+    COMPLETED: { bg: 'rgba(139, 92, 246, 0.16)', fg: '#8b5cf6' },
+  };
+  const colors = palette[normalized] || { bg: 'rgba(148, 163, 184, 0.16)', fg: '#94a3b8' };
+
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '4px 10px',
+        borderRadius: '999px',
+        fontSize: '11px',
+        fontWeight: 600,
+        backgroundColor: colors.bg,
+        color: colors.fg,
+        whiteSpace: 'nowrap',
+        border: `1px solid ${colors.fg}33`,
+      }}
+    >
+      {normalized}
+    </span>
+  );
+};
+
 const BookingsPage = () => {
+  const router = useRouter();
+  const { user } = useAuth();
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const { user } = useAuth();
-  const router = useRouter();
+  const [payingId, setPayingId] = useState(null);
 
-  useEffect(() => {
-    loadBookings();
-  }, []);
-
-  const loadBookings = async () => {
+  const loadBookings = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
     try {
       const res = await API.get('bookings/');
-      setBookings(res.data || []);
+      const payload = res?.data;
+      const list = Array.isArray(payload)
+        ? payload
+        : payload?.results || payload?.bookings || [];
+      setBookings(list);
     } catch (error) {
       console.warn('Error loading bookings:', error);
+      setErrorMsg('Could not load bookings. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
 
   const filteredBookings = bookings.filter((b) => {
+    const status = String(b.status || '').toUpperCase();
     const matchesFilter =
       filter === 'all' ||
-      (filter === 'pending' && b.status === 'PENDING') ||
-      (filter === 'accepted' && b.status === 'ACCEPTED') ||
-      (filter === 'completed' && b.status === 'COMPLETED');
+      (filter === 'pending' && status === 'PENDING') ||
+      (filter === 'accepted' && status === 'ACCEPTED') ||
+      (filter === 'completed' && status === 'COMPLETED');
 
+    const q = search.trim().toLowerCase();
     const matchesSearch =
-      !search ||
-      (b.service_title && b.service_title.toLowerCase().includes(search.toLowerCase())) ||
-      (b.customer_name && b.customer_name.toLowerCase().includes(search.toLowerCase()));
+      !q ||
+      String(b.service_title || '').toLowerCase().includes(q) ||
+      String(b.customer_name || '').toLowerCase().includes(q);
 
     return matchesFilter && matchesSearch;
   });
 
-  const renderItem = (item) => {
-    const isCustomer = user && item.customer_id === user.id; // simplified
-    const statusColor = {
-      PENDING: getColor('primary'),
-      ACCEPTED: getColor('emerald'),
-      COMPLETED: getColor('textMuted'),
-    }[item.status] || getColor('textSecondary');
-
-    return (
-      <div style={styles.bookingCard} key={item.id}>
-        <div style={styles.header}>
-          <div style={styles.info}>
-            <span style={styles.serviceTitle}>{item.service_title}</span>
-            <span style={styles.customerName}>{item.customer_name}</span>
-          </div>
-          <Badge text={item.status} variant="default" size="sm" />
-        </div>
-
-        <div style={styles.body}>
-          <span style={styles.date}>Scheduled: {formatDate(item.scheduled_date)}</span>
-          <span style={styles.amount}>₦{formatPrice(item.price)}</span>
-        </div>
-
-        <div style={styles.actions(item, isCustomer)}>
-          {isCustomer && !item.customer_paid && (
-            <button style={styles.payBtn} onClick={() => payBooking(item.id)}>
-              <span style={styles.payText}>Pay ₦{formatPrice(item.price)}</span>
-            </button>
-          )}
-          {!isCustomer && (
-            <button style={styles.detailsBtn} onClick={() => viewDetails(item.id)}>
-              <span style={styles.detailsText}>View Details</span>
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const payBooking = async (id) => {
+  const payBooking = async (booking) => {
+    setPayingId(booking.id);
     try {
-      await API.post(`payments/`, { booking: id, amount: 0, type: 'customer' });
+      await API.post('payments/', {
+        booking: booking.id,
+        amount: Number(booking.price ?? 0),
+        type: 'customer',
+      });
       alert('Payment processed successfully');
-      loadBookings();
+      await loadBookings();
     } catch (e) {
-      alert('Payment failed');
+      alert(e?.response?.data?.detail || 'Payment failed');
+    } finally {
+      setPayingId(null);
     }
   };
 
@@ -136,72 +174,119 @@ const BookingsPage = () => {
     router.push(`/bookings/${id}`);
   };
 
+  const filterTabs = [
+    { key: 'all', label: 'All', icon: 'grid' },
+    { key: 'pending', label: 'Pending', icon: 'clock' },
+    { key: 'accepted', label: 'Accepted', icon: 'check-circle' },
+    { key: 'completed', label: 'Completed', icon: 'check-square' },
+  ];
+
+  const textColor = safeColor('text', '#f8fafc');
+  const mutedColor = safeColor('textMuted', '#94a3b8');
+  const primaryColor = safeColor('primary', '#8b5cf6');
+
   return (
-    <div style={styles.page}>
-      <NavbarV2
-        title="Bookings"
+    <div style={toPlainStyle(styles.page)}>
+      <NavbarV2 
+        title="Bookings" 
         leftIcon={{ name: 'arrowBack' }}
         leftAction={() => router.push('/')}
-        rightIcon={null}
-        rightAction={null}
       />
 
-      <div style={styles.filtersBar}>
-        <span style={styles.filtersLabel}>Filter</span>
+      <div style={toPlainStyle(styles.filtersBar)}>
+        <span style={toPlainStyle(styles.filtersLabel)}>Filter</span>
 
-        <button
-          style={{...styles.filterBtn, ...(filter === 'all' ? styles.filterBtnActive : {})}}
-          onClick={() => setFilter('all')}
-        >
-          <IoniconsWeb name="grid" size={16} color={getColor('text')} />
-          <span style={styles.filterText}>All</span>
-        </button>
-
-        <button
-          style={{...styles.filterBtn, ...(filter === 'pending' ? styles.filterBtnActive : {})}}
-          onClick={() => setFilter('pending')}
-        >
-          <IoniconsWeb name="clock" size={16} color={getColor('text')} />
-          <span style={styles.filterText}>Pending</span>
-        </button>
-
-        <button
-          style={{...styles.filterBtn, ...(filter === 'accepted' ? styles.filterBtnActive : {})}}
-          onClick={() => setFilter('accepted')}
-        >
-          <IoniconsWeb name="check-circle" size={16} color={getColor('text')} />
-          <span style={styles.filterText}>Accepted</span>
-        </button>
-
-        <button
-          style={{...styles.filterBtn, ...(filter === 'completed' ? styles.filterBtnActive : {})}}
-          onClick={() => setFilter('completed')}
-        >
-          <IoniconsWeb name="check-square" size={16} color={getColor('text')} />
-          <span style={styles.filterText}>Completed</span>
-        </button>
+        <div style={toPlainStyle(styles.tabsContainer)}>
+          {filterTabs.map((tab) => {
+            const active = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                style={mergeStyles(styles.filterBtn, active ? styles.filterBtnActive : null)}
+                onClick={() => setFilter(tab.key)}
+              >
+                <IoniconsWeb name={tab.icon} size={15} color={active ? '#fff' : mutedColor} />
+                <span style={mergeStyles(styles.filterText, active ? styles.filterTextActive : null)}>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <input
-          style={styles.searchInput}
+          style={toPlainStyle(styles.searchInput)}
           placeholder="Search bookings..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
 
-      <div style={styles.list}>
+      <div style={toPlainStyle(styles.list)}>
         {loading ? (
-          <div />
+          <div style={toPlainStyle(styles.emptyState)}>
+            <div style={toPlainStyle(styles.loader)} />
+            <span style={toPlainStyle(styles.emptySubtitle)}>Loading bookings...</span>
+          </div>
+        ) : errorMsg ? (
+          <div style={toPlainStyle(styles.emptyState)}>
+            <span style={toPlainStyle(styles.emptyTitle)}>{errorMsg}</span>
+            <button type="button" style={toPlainStyle(styles.detailsBtn)} onClick={loadBookings}>
+              Retry
+            </button>
+          </div>
         ) : filteredBookings.length === 0 ? (
-          <div style={styles.emptyState}>
-            <IoniconsWeb name="search-outline" size={40} color={getColor('textMuted')} />
-            <span style={styles.emptyTitle}>No bookings found</span>
-            <span style={styles.emptySubtitle}>
+          <div style={toPlainStyle(styles.emptyState)}>
+            <IoniconsWeb name="search-outline" size={48} color={mutedColor} />
+            <span style={toPlainStyle(styles.emptyTitle)}>No bookings found</span>
+            <span style={toPlainStyle(styles.emptySubtitle)}>
               Try adjusting filters or searching for a service.
             </span>
           </div>
         ) : (
-          filteredBookings.map((b) => renderItem(b))
+          filteredBookings.map((item) => {
+            const isCustomer = Boolean(user && item.customer_id === user.id);
+            return (
+              <div style={toPlainStyle(styles.bookingCard)} key={item.id}>
+                <div style={toPlainStyle(styles.header)}>
+                  <div style={toPlainStyle(styles.info)}>
+                    <div style={toPlainStyle(styles.serviceTitle)}>{item.service_title}</div>
+                    <div style={toPlainStyle(styles.customerName)}>{item.customer_name}</div>
+                  </div>
+                  <StatusPill status={item.status} />
+                </div>
+
+                <div style={toPlainStyle(styles.body)}>
+                  <div style={toPlainStyle(styles.dateRow)}>
+                    <IoniconsWeb name="clock" size={14} color={mutedColor} />
+                    <span style={toPlainStyle(styles.date)}>
+                      Scheduled: {formatDate(item.scheduled_date)}
+                    </span>
+                  </div>
+                  <div style={toPlainStyle(styles.amount)}>{formatPrice(item.price)}</div>
+                </div>
+
+                <div style={toPlainStyle(styles.actions)}>
+                  {isCustomer && !item.customer_paid && (
+                    <button
+                      type="button"
+                      style={toPlainStyle(styles.payBtn)}
+                      disabled={payingId === item.id}
+                      onClick={() => payBooking(item)}
+                    >
+                      {payingId === item.id ? 'Processing...' : `Pay ${formatPrice(item.price)}`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    style={toPlainStyle(styles.detailsBtn)}
+                    onClick={() => viewDetails(item.id)}
+                  >
+                    View Details
+                  </button>
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
     </div>
@@ -211,136 +296,188 @@ const BookingsPage = () => {
 const styles = {
   page: {
     minHeight: '100vh',
-    backgroundColor: getColor('background'),
+    backgroundColor: '#071033', // Deep blue background to match site
+    color: '#f8fafc',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
+  },
+  filtersBar: {
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    margin: 16,
+    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    borderRadius: 16,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    backdropFilter: 'blur(12px)',
+    overflowX: 'auto',
+  },
+  tabsContainer: {
+    display: 'flex',
+    flexDirection: 'row',
+    gap: 8,
   },
   filtersLabel: {
     fontSize: 14,
-    fontWeight: 600,
-    marginRight: 8,
-  },
-  filtersBar: {
-    padding: Spacing.md,
-    backgroundColor: getColor('surface'),
-    borderRadius: Radius.lg,
-    margin: Spacing.md,
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    alignItems: 'center',
-    overflowX: 'auto',
+    fontWeight: 700,
+    marginRight: 4,
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
   },
   filterBtn: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: getColor('borderLight'),
-    backgroundColor: getColor('surface'),
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '8px 16px',
+    borderRadius: 12,
+    border: '1px solid rgba(255, 255, 255, 0.05)',
+    backgroundColor: 'rgba(30, 41, 59, 0.5)',
+    color: '#94a3b8',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    transition: 'all 0.2s ease',
   },
   filterBtnActive: {
-    backgroundColor: getColor('primaryAlpha10'),
-    borderColor: getColor('primary'),
+    backgroundColor: '#8b5cf6',
+    borderColor: '#a78bfa',
+    color: '#ffffff',
+    boxShadow: '0 4px 12px rgba(139, 92, 246, 0.3)',
   },
   filterText: {
-    fontSize: 11,
-    color: getColor('textSecondary'),
-    marginLeft: 4,
+    fontSize: 13,
+    fontWeight: 600,
   },
-  label: { fontSize: 11, color: getColor('textMuted') },
+  filterTextActive: {
+    color: '#ffffff',
+  },
   searchInput: {
     flex: 1,
-    height: 40,
-    borderColor: getColor('border'),
-    borderWidth: 1,
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    color: getColor('text'),
-    backgroundColor: getColor('background'),
-    marginLeft: Spacing.sm,
+    minWidth: 200,
+    height: 42,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    borderRadius: 12,
+    padding: '0 16px',
+    color: '#f8fafc',
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    fontSize: 14,
+    outline: 'none',
+  },
+  list: {
+    padding: '0 16px 32px',
+    maxWidth: 800,
+    margin: '0 auto',
   },
   bookingCard: {
-    backgroundColor: getColor('surface'),
-    borderRadius: Radius.lg,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    borderRadius: 20,
+    marginBottom: 20,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
     overflow: 'hidden',
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: getColor('border'),
+    transition: 'transform 0.2s ease, border-color 0.2s ease',
   },
   header: {
-    flexDirection: 'row',
+    display: 'flex',
     justifyContent: 'space-between',
-    padding: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: getColor('borderLight'),
+    alignItems: 'flex-start',
+    padding: 20,
+    borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
   },
-  info: {},
+  info: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 4,
+  },
   serviceTitle: {
-    fontSize: 14,
-    fontWeight: 600,
-    color: getColor('textPrimary'),
+    fontSize: 18,
+    fontWeight: 700,
+    color: '#f8fafc',
   },
   customerName: {
-    fontSize: 10,
-    color: getColor('textMuted'),
+    fontSize: 12,
+    color: '#94a3b8',
     textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    fontWeight: 600,
   },
-  badge: { marginRight: 4 },
   body: {
-    padding: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: getColor('borderLight'),
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(30, 41, 59, 0.2)',
+  },
+  dateRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
   },
   date: {
-    fontSize: 11,
-    color: getColor('textMuted'),
-    marginBottom: 4,
+    fontSize: 13,
+    color: '#94a3b8',
+    fontWeight: 500,
   },
   amount: {
-    fontSize: 16,
-    fontWeight: 600,
-    color: getColor('primary'),
+    fontSize: 20,
+    fontWeight: 800,
+    color: '#10b981',
   },
-  actions: (item, isCustomer) => ({
-    payBtn: {
-      backgroundColor: getColor('primary'),
-      paddingVertical: 8,
-      borderRadius: Radius.md,
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    payText: {
-      color: '#ffffff',
-      fontSize: 11,
-      fontWeight: 600,
-    },
-    detailsBtn: {
-      backgroundColor: getColor('surface'),
-      paddingVertical: 8,
-      borderRadius: Radius.md,
-      borderWidth: 1,
-      borderColor: getColor('primary'),
-      alignItems: 'center',
-      marginBottom: 4,
-    },
-    detailsText: {
-      color: getColor('primary'),
-      fontSize: 11,
-      fontWeight: 600,
-    },
-  }),
+  actions: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+    padding: 20,
+  },
+  payBtn: {
+    width: '100%',
+    backgroundColor: '#8b5cf6',
+    color: '#ffffff',
+    padding: '12px',
+    borderRadius: 12,
+    border: 'none',
+    fontSize: 14,
+    fontWeight: 700,
+    cursor: 'pointer',
+    transition: 'background-color 0.2s ease',
+  },
+  detailsBtn: {
+    width: '100%',
+    backgroundColor: 'transparent',
+    color: '#8b5cf6',
+    padding: '12px',
+    borderRadius: 12,
+    border: '2px solid #8b5cf6',
+    fontSize: 14,
+    fontWeight: 700,
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+  },
   emptyState: {
-    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Spacing.xl,
+    gap: 12,
+    padding: 64,
+    textAlign: 'center',
   },
   emptyTitle: {
-    fontSize: 16,
-    color: getColor('text'),
-    marginBottom: 4,
+    fontSize: 20,
+    fontWeight: 700,
+    color: '#f8fafc',
   },
   emptySubtitle: {
-    fontSize: 12,
-    color: getColor('textMuted'),
+    fontSize: 14,
+    color: '#94a3b8',
+  },
+  loader: {
+    width: 40,
+    height: 40,
+    border: '3px solid rgba(139, 92, 246, 0.1)',
+    borderTop: '3px solid #8b5cf6',
+    borderRadius: '50%',
+    animation: 'spin 1s linear infinite',
   },
 };
 
