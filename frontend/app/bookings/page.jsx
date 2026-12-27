@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRouter } from 'react';
 
 // DesignSystem imports
 import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
@@ -25,6 +25,7 @@ const IoniconsWeb = ({ name, size, color }) => {
     clock: 'M12 7v6l4 3-4 3v-6c0-2.2-1.8-4-4-4s-4 2-4 4v6l-4-3 4-3v6c0 2.2 1.8 4 4 4s4-2 4-4v-6l4 3-4-3zM12 3V1c2.2 0 4 1.8 4 4v6H4V7zm0 0V1c2.2 0 4 1.8 4 4v6h8V3z',
     'check-circle': 'M4.95 2.75a2 2 0 0 1 2.2 1.76h10.1a2 2 0 0 1 1.7 2.26l-3.25 5.23a2 2 0 0 1-2.2 1.25H4.95a2 2 0 0 1-1.95-2.04l3.17-5.06zM15.14 7l-2.12 3.18a1 1 0 0 0 .6 1.63l1.93.95a1 1 0 0 1 1.23.7l1.34-1.88q.12-.08.12-.11zM4.95 15.25a2 2 0 0 1 2.2 1.76h6.3a2 2 0 0 1 1.7 2.25l-2.13 3.47a2 2 0 0 1-2.2 1.25H4.95a2 2 0 0 1-1.95-2.04l2.12-3.45zM9.86 22l-1.64-2.46c-.13-.1-.13-.26 0-.36l1.58-2.37a1 1 0 0 1 .6-.76l1.56.68q.14.03.28.06t.23.01l1.64-2.17a1 1 0 0 1 .5-.5l-.69-1.35q-.06-.12-.08-.26zM15.14 19l-2.12-3.18a1 1 0 0 0-.6-1.63l1.93-.95a1 1 0 0 1 1.23.7l1.34 1.88q.12.08.12.11z',
     'search-outline': 'M21.5 16.5a2.12 2.12 0 0 1-2.12-2.12H5.25a2.12 2.12 0 0 1 0-4.24h3.43L2.06 5.75a2 2 0 0 0-2.96 2.05 2 2 0 0 0 .68 3.39l2.24 3.35 5.36-8a2 2 0 0 1 2.85-.36h3.46a2 2 0 0 1 1.81 1.88l3.15 5.33 1.19-1.75a2 2 0 0 0 1.19-2.6H25.75a2.12 2.12 0 0 1-2.12 2.12zM5.25 21.5a4.25 4.25 0 1 1 0-8.5 4.25 4.25 0 0 1 0 8.5z',
+    checkSquare: 'M12 3v2h38v-2zM12 7v10h38v-2M5 12h14M5 18h14M5 6h14',
   };
 
   const path = iconMap[name];
@@ -49,6 +50,7 @@ const BookingsPage = () => {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const { user } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
     loadBookings();
@@ -130,13 +132,18 @@ const BookingsPage = () => {
   };
 
   const viewDetails = (id) => {
-    // Navigate to detail page
-    console.log('View details for:', id);
+    router.push(`/bookings/${id}`);
   };
 
   return (
     <div style={styles.page}>
-      <NavbarV2 title="Bookings" />
+      <NavbarV2
+        title="Bookings"
+        leftIcon={{ name: 'arrowBack' }}
+        leftAction={() => router.push('/')}
+        rightIcon={null}
+        rightAction={null}
+      />
 
       <div style={styles.filtersBar}>
         <span style={styles.filtersLabel}>Filter</span>
@@ -183,7 +190,7 @@ const BookingsPage = () => {
 
       <div style={styles.list}>
         {loading ? (
-          <div size="large" color={getColor('primary')} />
+          <div />
         ) : filteredBookings.length === 0 ? (
           <div style={styles.emptyState}>
             <IoniconsWeb name="search-outline" size={40} color={getColor('textMuted')} />
@@ -202,7 +209,7 @@ const BookingsPage = () => {
 
 const styles = {
   page: {
-    flex: 1,
+    minHeight: '100vh',
     backgroundColor: getColor('background'),
   },
   filtersLabel: {
