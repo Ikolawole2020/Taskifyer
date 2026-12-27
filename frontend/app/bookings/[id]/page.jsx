@@ -13,8 +13,7 @@ export default function BookingDetailPage() {
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const [toast, setToast] = { show: false, message: '', type: '' };
+  const [toast, setToast] = useState({ show: false, message: '', type: '' });
 
   const fetchBooking = async () => {
     try {
@@ -36,6 +35,22 @@ export default function BookingDetailPage() {
   useEffect(() => {
     fetchBooking();
   }, [id]);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
+  };
+
+  const deleteBooking = async () => {
+    if (!confirm('Are you sure you want to delete this booking?')) return;
+    try {
+      await API.post(`/bookings/${id}/cancel/`);
+      showToast('Booking deleted successfully!', 'success');
+      setTimeout(() => router.push('/bookings'), 1500);
+    } catch (e) {
+      showToast(e?.response?.data?.detail || 'Failed to delete booking', 'error');
+    }
+  };
 
   if (loading) {
     return (
@@ -124,6 +139,11 @@ export default function BookingDetailPage() {
           <button onClick={() => router.push('/bookings')} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', padding: '8px 16px', borderRadius: 8, fontSize: '13px', cursor: 'pointer' }}>
             ← Back to Bookings
           </button>
+          {isCustomer && booking.status !== 'COMPLETED' && booking.status !== 'CANCELLED' && (
+            <button onClick={deleteBooking} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: '16px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', padding: '8px 16px', borderRadius: 8, fontSize: '13px', cursor: 'pointer' }}>
+              Delete Booking
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -227,17 +227,6 @@ const BookingsPageContent = () => {
     }
   };
 
-  const deleteBooking = async (id) => {
-    if (!confirm('Are you sure you want to delete this booking?')) return;
-    try {
-      await API.delete(`bookings/${id}/`);
-      await loadBookings();
-      showToast('Booking deleted successfully!', 'success');
-    } catch (e) {
-      alert(e?.response?.data?.detail || 'Failed to delete booking');
-    }
-  };
-
   const viewDetails = (id) => {
     router.push(`/bookings/${id}`);
   };
@@ -346,22 +335,14 @@ const BookingsPageContent = () => {
                       {isThisBookingPaying ? 'Processing...' : `Pay ${formatPrice(item.price)}`}
                     </button>
                   )}
-                  {item.status !== 'PENDING' && (
-                    <button
-                      type="button"
-                      style={{
-                        ...toPlainStyle(styles.payBtn),
-                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                        color: '#ef4444',
-                        borderColor: '#dc2626',
-                        marginLeft: 8,
-                      }}
-                      onClick={() => deleteBooking(item.id)}
-                    >
-                      Delete
-                    </button>
-                  )}
-                  {showPaymentModal && processingBooking && (
+                  <button
+                    type="button"
+                    style={toPlainStyle(styles.detailsBtn)}
+                    onClick={() => viewDetails(item.id)}
+                  >
+                    View Details
+                  </button>
+                </div>
               </div>
             );
           })
@@ -375,15 +356,6 @@ const BookingsPageContent = () => {
             <div style={toPlainStyle(styles.paymentModalMeta)}>
               {processingBooking.service_title || 'Service Booking'} •{' '}
               <strong>{formatPrice(processingBooking.price)}</strong>
-            </div>
-            <div className="text-slate-400 text-sm mb-4">
-              <strong>Account Name:</strong> {user?.full_name || user?.username || 'Platform Account'}
-              <br />
-              <strong>Account Number:</strong> {user?.account_number || '0123456789'}
-              <br />
-              <strong>Bank:</strong> {user?.bank_name || 'Taskifyer Bank'}
-              <br />
-              <strong>Sort Code:</strong> {user?.sort_code || '20-20-20'}
             </div>
             <div style={toPlainStyle(styles.paymentModalActions)}>
               <button
