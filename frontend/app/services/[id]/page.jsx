@@ -110,6 +110,12 @@ export default function ServiceDetailPage() {
 
   const today = new Date().toISOString().split('T')[0];
 
+  const [formTime, setFormTime] = useState(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+
+  useEffect(() => {
+    setFormTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#071033] text-slate-100 font-sans">
@@ -286,11 +292,12 @@ export default function ServiceDetailPage() {
                   <input
                     type="date"
                     name="scheduled_date"
-                    min={today}
-                    value={formData.scheduled_date}
+                    min={todayDate}
+                    value={formData.scheduled_date || todayDate}
                     onChange={handleChange}
                     required
                     className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
+                    placeholder="Select a date"
                   />
                 </div>
 
@@ -301,10 +308,11 @@ export default function ServiceDetailPage() {
                   <input
                     type="time"
                     name="scheduled_time"
-                    value={formData.scheduled_time}
+                    value={formData.scheduled_time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     onChange={handleChange}
                     required
                     className="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
+                    placeholder="Select a time"
                   />
                 </div>
 
