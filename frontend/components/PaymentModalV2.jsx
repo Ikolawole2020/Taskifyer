@@ -91,11 +91,8 @@ const PaymentModalV2 = ({
               {paymentMethods.map((method) => (
                 <button
                   key={method.id}
-                  style={[
-                    styles.methodItem,
-                    selectedMethod === method.id && styles.methodItemActive,
-                  ]}
-                  onPress={() => setSelectedMethod(method.id)}
+                  style={{...styles.methodItem, ...(selectedMethod === method.id ? styles.methodItemActive : {})}}
+                  onClick={() => setSelectedMethod(method.id)}
                 >
                   <span style={styles.methodIconContainer}>
                     <IoniconsWeb name={method.icon} size={18} color={method.color} />
@@ -114,7 +111,7 @@ const PaymentModalV2 = ({
         )}
 
         <div style={styles.footer}>
-          <button style={styles.payBtn} onPress={handlePay}>
+          <button style={styles.payBtn} onClick={handlePay}>
             {loading ? 'Processing…' : 'Confirm Payment'}
           </button>
           <button style={styles.cancelBtn} onClick={onClose}>

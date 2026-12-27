@@ -47,8 +47,7 @@ const Avatar = ({
 
   return (
     <div
-      style={[
-        {
+      style={{
           width: sizeValue,
           height: sizeValue,
           borderRadius: 999,

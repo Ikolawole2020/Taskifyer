@@ -99,7 +99,7 @@ const PaymentModal = ({
       </div>
 
       <div style={styles.footer}>
-        <button style={styles.payBtn} onPress={handlePay}>
+        <button style={styles.payBtn} onClick={handlePay}>
           {loading ? 'Processing…' : 'Pay Now'}
         </button>
         <button style={styles.cancelBtn} onClick={onClose}>

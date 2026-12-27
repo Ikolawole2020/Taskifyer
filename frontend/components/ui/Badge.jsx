@@ -40,8 +40,7 @@ const Badge = ({ text, variant = 'default', size = 'md', className, ...props }) 
 
   return (
     <span
-      style={[
-        {
+      style={{
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
