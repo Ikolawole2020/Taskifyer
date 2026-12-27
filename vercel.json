@@ -1,15 +1,4 @@
 {
-  "functions": {
-    "/api/*": {
-      "runtime": "nodejs@20"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/$1"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, StyleSheet, TextInput } from 'react';
 
 // DesignSystem imports
-import { Colors, Spacing, Radius } from '../../components/ui/DesignSystem';
+import { Colors, Spacing, Radius, getColor } from '../../components/ui/DesignSystem';
 
 // Define formatPrice and formatDate helpers
 const formatPrice = (price) => `₦${price}`;
@@ -82,51 +81,51 @@ const BookingsPage = () => {
   });
 
   const renderItem = (item) => {
-    const isCustomer = user && b.customer_id === user.id; // simplified
+    const isCustomer = user && item.customer_id === user.id; // simplified
     const statusColor = {
-      PENDING: Colors.getColor('primary'),
-      ACCEPTED: Colors.getColor('emerald'),
-      COMPLETED: Colors.getColor('textMuted'),
-    }[item.status] || Colors.getColor('textSecondary');
+      PENDING: getColor('primary'),
+      ACCEPTED: getColor('emerald'),
+      COMPLETED: getColor('textMuted'),
+    }[item.status] || getColor('textSecondary');
 
     return (
-      <View style={styles.bookingCard} key={item.id}>
-        <View style={styles.header}>
-          <View style={styles.info}>
-            <Text style={styles.serviceTitle}>{item.service_title}</Text>
-            <Text style={styles.customerName}>{item.customer_name}</Text>
-          </View>
+      <div style={styles.bookingCard} key={item.id}>
+        <div style={styles.header}>
+          <div style={styles.info}>
+            <span style={styles.serviceTitle}>{item.service_title}</span>
+            <span style={styles.customerName}>{item.customer_name}</span>
+          </div>
           <Badge text={item.status} variant="default" size="sm" />
-        </View>
+        </div>
 
-        <View style={styles.body}>
-          <Text style={styles.date}>Scheduled: {formatDate(item.scheduled_date)}</Text>
-          <Text style={styles.amount}>₦{formatPrice(item.price)}</Text>
-        </View>
+        <div style={styles.body}>
+          <span style={styles.date}>Scheduled: {formatDate(item.scheduled_date)}</span>
+          <span style={styles.amount}>₦{formatPrice(item.price)}</span>
+        </div>
 
-        <View style={actions(item, isCustomer)}>
+        <div style={styles.actions(item, isCustomer)}>
           {isCustomer && !item.customer_paid && (
-            <TouchableOpacity style={styles.payBtn} onPay={() => payBooking(item.id)}>
-              <Text style={styles.payText}>Pay ₦{formatPrice(item.price)}</Text>
-            </TouchableOpacity>
+            <button style={styles.payBtn} onClick={() => payBooking(item.id)}>
+              <span style={styles.payText}>Pay ₦{formatPrice(item.price)}</span>
+            </button>
           )}
           {!isCustomer && (
-            <TouchableOpacity style={styles.detailsBtn} onPress={() => viewDetails(item.id)}>
-              <Text style={styles.detailsText}>View Details</Text>
-            </TouchableOpacity>
+            <button style={styles.detailsBtn} onClick={() => viewDetails(item.id)}>
+              <span style={styles.detailsText}>View Details</span>
+            </button>
           )}
-        </View>
-      </View>
+        </div>
+      </div>
     );
   };
 
   const payBooking = async (id) => {
     try {
       await API.post(`payments/`, { booking: id, amount: 0, type: 'customer' });
-      Alert.alert('Success', 'Payment processed successfully');
+      alert('Payment processed successfully');
       loadBookings();
     } catch (e) {
-      Alert.alert('Error', 'Payment failed');
+      alert('Payment failed');
     }
   };
 
@@ -136,101 +135,84 @@ const BookingsPage = () => {
   };
 
   return (
-    <View style={styles.page}>
+    <div style={styles.page}>
       <NavbarV2 title="Bookings" />
 
-      <View style={filtersBar}>
-        <Text style={filtersLabel}>Filter</Text>
+      <div style={styles.filtersBar}>
+        <span style={styles.filtersLabel}>Filter</span>
 
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            filter === 'all' && styles.filterBtnActive,
-          ]}
-          onPress={() => setFilter('all')}
+        <button
+          style={{...styles.filterBtn, ...(filter === 'all' ? styles.filterBtnActive : {})}}
+          onClick={() => setFilter('all')}
         >
-          <IoniconsWeb name="grid" size={16} color={Colors.getColor('text')} />
-          <Text style={styles.filterText}>All</Text>
-        </TouchableOpacity>
+          <IoniconsWeb name="grid" size={16} color={getColor('text')} />
+          <span style={styles.filterText}>All</span>
+        </button>
 
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            filter === 'pending' && styles.filterBtnActive,
-          ]}
-          onPress={() => setFilter('pending')}
+        <button
+          style={{...styles.filterBtn, ...(filter === 'pending' ? styles.filterBtnActive : {})}}
+          onClick={() => setFilter('pending')}
         >
-          <IoniconsWeb name="clock" size={16} color={Colors.getColor('text')} />
-          <Text style={styles.filterText}>Pending</Text>
-        </TouchableOpacity>
+          <IoniconsWeb name="clock" size={16} color={getColor('text')} />
+          <span style={styles.filterText}>Pending</span>
+        </button>
 
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            filter === 'accepted' && styles.filterBtnActive,
-          ]}
-          onPress={() => setFilter('accepted')}
+        <button
+          style={{...styles.filterBtn, ...(filter === 'accepted' ? styles.filterBtnActive : {})}}
+          onClick={() => setFilter('accepted')}
         >
-          <IoniconsWeb name="check-circle" size={16} color={Colors.getColor('text')} />
-          <Text style={styles.filterText}>Accepted</Text>
-        </TouchableOpacity>
+          <IoniconsWeb name="check-circle" size={16} color={getColor('text')} />
+          <span style={styles.filterText}>Accepted</span>
+        </button>
 
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            filter === 'completed' && styles.filterBtnActive,
-          ]}
-          onPress={() => setFilter('completed')}
+        <button
+          style={{...styles.filterBtn, ...(filter === 'completed' ? styles.filterBtnActive : {})}}
+          onClick={() => setFilter('completed')}
         >
-          <IoniconsWeb name="check-square" size={16} color={Colors.getColor('text')} />
-          <Text style={styles.filterText}>Completed</Text>
-        </TouchableOpacity>
+          <IoniconsWeb name="check-square" size={16} color={getColor('text')} />
+          <span style={styles.filterText}>Completed</span>
+        </button>
 
-        <TextInput
+        <input
           style={styles.searchInput}
           placeholder="Search bookings..."
           value={search}
-          onChangeText={setSearch}
+          onChange={(e) => setSearch(e.target.value)}
         />
-      </View>
+      </div>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={loadBookings}
-            tintColor={Colors.getColor('primary')}
-          />
-        }
-      >
+      <div style={styles.list}>
         {loading ? (
-          <ActivityIndicator size="large" color={Colors.getColor('primary')} />
+          <div size="large" color={getColor('primary')} />
         ) : filteredBookings.length === 0 ? (
-          <View style={styles.emptyState}>
-            <IoniconsWeb name="search-outline" size={40} color={Colors.getColor('textMuted')} />
-            <Text style={styles.emptyTitle}>No bookings found</Text>
-            <Text style={styles.emptySubtitle}>
+          <div style={styles.emptyState}>
+            <IoniconsWeb name="search-outline" size={40} color={getColor('textMuted')} />
+            <span style={styles.emptyTitle}>No bookings found</span>
+            <span style={styles.emptySubtitle}>
               Try adjusting filters or searching for a service.
-            </Text>
-          </View>
+            </span>
+          </div>
         ) : (
           filteredBookings.map((b) => renderItem(b))
         )}
-      </ScrollView>
-    </View>
+      </div>
+    </div>
   );
 };
 
-const styles = StyleSheet.create({
+const styles = {
   page: {
     flex: 1,
-    backgroundColor: Colors.getColor('background'),
+    backgroundColor: getColor('background'),
+  },
+  filtersLabel: {
+    fontSize: 14,
+    fontWeight: 600,
+    marginRight: 8,
   },
   filtersBar: {
     padding: Spacing.md,
-    backgroundColor: Colors.getColor('surface'),
+    backgroundColor: getColor('surface'),
     borderRadius: Radius.lg,
     margin: Spacing.md,
     flexDirection: 'row',
@@ -243,75 +225,75 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.getColor('borderLight'),
-    backgroundColor: Colors.getColor('surface'),
+    borderColor: getColor('borderLight'),
+    backgroundColor: getColor('surface'),
   },
   filterBtnActive: {
-    backgroundColor: Colors.getColor('primaryAlpha10'),
-    borderColor: Colors.getColor('primary'),
+    backgroundColor: getColor('primaryAlpha10'),
+    borderColor: getColor('primary'),
   },
   filterText: {
     fontSize: 11,
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
     marginLeft: 4,
   },
-  label: { fontSize: 11, color: Colors.getColor('textMuted') },
+  label: { fontSize: 11, color: getColor('textMuted') },
   searchInput: {
     flex: 1,
     height: 40,
-    borderColor: Colors.getColor('border'),
+    borderColor: getColor('border'),
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: 12,
-    color: Colors.getColor('text'),
-    backgroundColor: Colors.getColor('background'),
+    color: getColor('text'),
+    backgroundColor: getColor('background'),
     marginLeft: Spacing.sm,
   },
   bookingCard: {
-    backgroundColor: Colors.getColor('surface'),
+    backgroundColor: getColor('surface'),
     borderRadius: Radius.lg,
     overflow: 'hidden',
     marginBottom: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.getColor('border'),
+    borderColor: getColor('border'),
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     padding: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.getColor('borderLight'),
+    borderBottomColor: getColor('borderLight'),
   },
   info: {},
   serviceTitle: {
     fontSize: 14,
     fontWeight: 600,
-    color: Colors.getColor('textPrimary'),
+    color: getColor('textPrimary'),
   },
   customerName: {
     fontSize: 10,
-    color: Colors.getColor('textMuted'),
+    color: getColor('textMuted'),
     textTransform: 'uppercase',
   },
   badge: { marginRight: 4 },
   body: {
     padding: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.getColor('borderLight'),
+    borderBottomColor: getColor('borderLight'),
   },
   date: {
     fontSize: 11,
-    color: Colors.getColor('textMuted'),
+    color: getColor('textMuted'),
     marginBottom: 4,
   },
   amount: {
     fontSize: 16,
     fontWeight: 600,
-    color: Colors.getColor('primary'),
+    color: getColor('primary'),
   },
   actions: (item, isCustomer) => ({
     payBtn: {
-      backgroundColor: Colors.getColor('primary'),
+      backgroundColor: getColor('primary'),
       paddingVertical: 8,
       borderRadius: Radius.md,
       alignItems: 'center',
@@ -323,16 +305,16 @@ const styles = StyleSheet.create({
       fontWeight: 600,
     },
     detailsBtn: {
-      backgroundColor: Colors.getColor('surface'),
+      backgroundColor: getColor('surface'),
       paddingVertical: 8,
       borderRadius: Radius.md,
       borderWidth: 1,
-      borderColor: Colors.getColor('primary'),
+      borderColor: getColor('primary'),
       alignItems: 'center',
       marginBottom: 4,
     },
     detailsText: {
-      color: Colors.getColor('primary'),
+      color: getColor('primary'),
       fontSize: 11,
       fontWeight: 600,
     },
@@ -345,14 +327,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    color: Colors.getColor('text'),
+    color: getColor('text'),
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 12,
-    color: Colors.getColor('textMuted'),
+    color: getColor('textMuted'),
   },
-});
+};
 
 export default BookingsPage;
 export { BookingsPage };

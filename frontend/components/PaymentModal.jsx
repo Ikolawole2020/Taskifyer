@@ -2,7 +2,7 @@ import React from 'react';
 import { IoniconsWeb } from './NavbarV2';
 
 // Web-compatible theme imports - use DesignSystem directly
-import { Colors, Spacing, Radius } from '../../components/ui/DesignSystem';
+import { Colors, Spacing, Radius, getColor } from './ui/DesignSystem';
 
 const PaymentModal = ({ 
   isVisible,
@@ -45,7 +45,7 @@ const PaymentModal = ({
         <div style={styles.header}>
           <span style={styles.headerTitle}>{title}</span>
           <button style={styles.closeBtn} onClick={onClose}>
-            <IoniconsWeb name="close-outline" size={24} color={Colors.getColor('textMuted')} />
+            <IoniconsWeb name="close-outline" size={24} color={getColor('textMuted')} />
           </button>
         </div>
 
@@ -72,7 +72,7 @@ const PaymentModal = ({
         <div style={styles.paymentMethods}>
           <div style={styles.methodOption}>
             <div style={styles.methodIcon}>
-              <IoniconsWeb name="card" size={20} color={Colors.getColor('primary')} />
+              <IoniconsWeb name="card" size={20} color={getColor('primary')} />
             </div>
             <div style={styles.methodDetails}>
               <span style={styles.methodTitle}>Card Payment</span>
@@ -82,7 +82,7 @@ const PaymentModal = ({
 
           <div style={styles.methodOption}>
             <div style={styles.methodIcon}>
-              <IoniconsWeb name="bank-transfer" size={20} color={Colors.getColor('accent')} />
+              <IoniconsWeb name="bank-transfer" size={20} color={getColor('accent')} />
             </div>
             <div style={styles.methodDetails}>
               <span style={styles.methodTitle}>Bank Transfer</span>
@@ -99,7 +99,7 @@ const PaymentModal = ({
       </div>
 
       <div style={styles.footer}>
-        <button style={styles.payBtn} onPress={handlePay}>
+        <button style={styles.payBtn} onClick={handlePay}>
           {loading ? 'Processing…' : 'Pay Now'}
         </button>
         <button style={styles.cancelBtn} onClick={onClose}>
@@ -125,7 +125,7 @@ const styles = {
     zIndex: 1000,
   },
   modal: {
-    backgroundColor: Colors.getColor('surface'),
+    backgroundColor: getColor('surface'),
     borderRadius: Radius.lg,
     overflow: 'hidden',
     marginHorizontal: 20,
@@ -142,16 +142,16 @@ const styles = {
     alignItems: 'center',
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.getColor('borderLight'),
+    borderBottomColor: getColor('borderLight'),
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 700,
-    color: Colors.getColor('textPrimary'),
+    color: getColor('textPrimary'),
   },
   closeBtn: {
     padding: 8,
-    color: Colors.getColor('textMuted'),
+    color: getColor('textMuted'),
     background: 'transparent',
     border: 'none',
     cursor: 'pointer',
@@ -162,21 +162,21 @@ const styles = {
     marginBottom: 24,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.getColor('borderLight'),
+    borderBottomColor: getColor('borderLight'),
   },
   input: {
     flex: 1,
     height: 48,
-    borderColor: Colors.getColor('border'),
+    borderColor: getColor('border'),
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: 12,
-    color: Colors.getColor('text'),
-    backgroundColor: Colors.getColor('background'),
+    color: getColor('text'),
+    backgroundColor: getColor('background'),
     fontSize: 14,
   },
   inputLabel: {
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
     fontSize: 12,
     marginRight: 4,
   },
@@ -185,14 +185,14 @@ const styles = {
   },
   amountLabel: {
     fontSize: 11,
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
     textTransform: 'uppercase',
     marginBottom: 4,
   },
   amountValue: {
     fontSize: 20,
     fontWeight: 700,
-    color: Colors.getColor('primary'),
+    color: getColor('primary'),
   },
   paymentMethods: {
     marginBottom: 24,
@@ -204,8 +204,8 @@ const styles = {
     borderRadius: Radius.md,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: Colors.getColor('borderLight'),
-    backgroundColor: Colors.getColor('surface'),
+    borderColor: getColor('borderLight'),
+    backgroundColor: getColor('surface'),
   },
   methodIcon: {
     width: 24,
@@ -214,7 +214,7 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
-    backgroundColor: Colors.getColor('primaryAlpha10'),
+    backgroundColor: getColor('primaryAlpha10'),
   },
   methodDetails: {
     flex: 1,
@@ -222,11 +222,11 @@ const styles = {
   methodTitle: {
     fontSize: 13,
     fontWeight: 600,
-    color: Colors.getColor('text'),
+    color: getColor('text'),
   },
   methodSubtitle: {
     fontSize: 10,
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
   },
   loading: {
     flexDirection: 'row',
@@ -235,19 +235,19 @@ const styles = {
     marginTop: 16,
   },
   loadingText: {
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
     fontSize: 12,
   },
   footer: {
     padding: 24,
     borderTopWidth: 1,
-    borderTopColor: Colors.getColor('borderLight'),
-    backgroundColor: Colors.getColor('surface'),
+    borderTopColor: getColor('borderLight'),
+    backgroundColor: getColor('surface'),
   },
   payBtn: {
     width: '100%',
-    backgroundColor: Colors.getColor('primary'),
-    borderColor: Colors.getColor('primary'),
+    backgroundColor: getColor('primary'),
+    borderColor: getColor('primary'),
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingVertical: 12,
@@ -264,10 +264,10 @@ const styles = {
     paddingVertical: 12,
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Colors.getColor('border'),
+    borderColor: getColor('border'),
   },
   cancelBtnText: {
-    color: Colors.getColor('textSecondary'),
+    color: getColor('textSecondary'),
     fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
