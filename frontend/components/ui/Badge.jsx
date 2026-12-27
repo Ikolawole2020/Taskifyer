@@ -41,21 +41,22 @@ const Badge = ({ text, variant = 'default', size = 'md', className, ...props }) 
   return (
     <span
       className={className}
-      style={[
-        {
+      style={{
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
           height: 24,
-          paddingHorizontal: padding[size] || padding.md,
-          paddingVertical: 4,
+          paddingLeft: padding[size] || padding.md,
+          paddingRight: padding[size] || padding.md,
+          paddingTop: 4,
+          paddingBottom: 4,
           borderRadius: 999,
           fontSize: fontSizes[size] || fontSizes.md,
           fontWeight: 600,
           borderWidth: 1,
+          borderStyle: 'solid',
           ...variantStyles,
-        },
-      ]}
+        }}
       {...props}
     >
       {text}
