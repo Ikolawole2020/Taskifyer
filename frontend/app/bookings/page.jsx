@@ -122,10 +122,10 @@ const BookingsPage = () => {
   const payBooking = async (id) => {
     try {
       await API.post(`payments/`, { booking: id, amount: 0, type: 'customer' });
-      Alert.alert('Success', 'Payment processed successfully');
+      alert('Payment processed successfully');
       loadBookings();
     } catch (e) {
-      Alert.alert('Error', 'Payment failed');
+      alert('Payment failed');
     }
   };
 
@@ -138,14 +138,11 @@ const BookingsPage = () => {
     <div style={styles.page}>
       <NavbarV2 title="Bookings" />
 
-      <div style={filtersBar}>
-        <span style={filtersLabel}>Filter</span>
+      <div style={styles.filtersBar}>
+        <span style={styles.filtersLabel}>Filter</span>
 
         <button
-          style={[
-            styles.filterBtn,
-            filter === 'all' && styles.filterBtnActive,
-          ]}
+          style={{...styles.filterBtn, ...(filter === 'all' ? styles.filterBtnActive : {})}}
           onClick={() => setFilter('all')}
         >
           <IoniconsWeb name="grid" size={16} color={getColor('text')} />
@@ -153,10 +150,7 @@ const BookingsPage = () => {
         </button>
 
         <button
-          style={[
-            styles.filterBtn,
-            filter === 'pending' && styles.filterBtnActive,
-          ]}
+          style={{...styles.filterBtn, ...(filter === 'pending' ? styles.filterBtnActive : {})}}
           onClick={() => setFilter('pending')}
         >
           <IoniconsWeb name="clock" size={16} color={getColor('text')} />
@@ -164,10 +158,7 @@ const BookingsPage = () => {
         </button>
 
         <button
-          style={[
-            styles.filterBtn,
-            filter === 'accepted' && styles.filterBtnActive,
-          ]}
+          style={{...styles.filterBtn, ...(filter === 'accepted' ? styles.filterBtnActive : {})}}
           onClick={() => setFilter('accepted')}
         >
           <IoniconsWeb name="check-circle" size={16} color={getColor('text')} />
@@ -175,10 +166,7 @@ const BookingsPage = () => {
         </button>
 
         <button
-          style={[
-            styles.filterBtn,
-            filter === 'completed' && styles.filterBtnActive,
-          ]}
+          style={{...styles.filterBtn, ...(filter === 'completed' ? styles.filterBtnActive : {})}}
           onClick={() => setFilter('completed')}
         >
           <IoniconsWeb name="check-square" size={16} color={getColor('text')} />
@@ -189,21 +177,11 @@ const BookingsPage = () => {
           style={styles.searchInput}
           placeholder="Search bookings..."
           value={search}
-          onChange={setSearch}
+          onChange={(e) => setSearch(e.target.value)}
         />
       </div>
 
-      <div
-        style={styles.list}
-        
-        
-          <div
-            
-            
-            
-          />
-        }
-      >
+      <div style={styles.list}>
         {loading ? (
           <div size="large" color={getColor('primary')} />
         ) : filteredBookings.length === 0 ? (
@@ -226,6 +204,11 @@ const styles = {
   page: {
     flex: 1,
     backgroundColor: getColor('background'),
+  },
+  filtersLabel: {
+    fontSize: 14,
+    fontWeight: 600,
+    marginRight: 8,
   },
   filtersBar: {
     padding: Spacing.md,
