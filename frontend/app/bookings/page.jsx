@@ -116,6 +116,8 @@ const BookingsPageContent = () => {
   const [confirmingPay, setConfirmingPay] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [processingBooking, setProcessingBooking] = useState(null);
+  const [platformAccount, setPlatformAccount] = useState(null);
+  const [paymentReference, setPaymentReference] = useState('');
   const [handledPromptKey, setHandledPromptKey] = useState('');
 
   const loadBookings = useCallback(async () => {
@@ -198,9 +200,17 @@ const BookingsPageContent = () => {
     return matchesFilter && matchesSearch;
   });
 
-  const payBooking = (booking) => {
+  const payBooking = async (booking) => {
     setProcessingBooking(booking);
     setShowPaymentModal(true);
+    try {
+      const res = await API.post(`/payments/initialize/${booking.id}/`);
+      const d = res.data;
+      setPlatformAccount(d.platform_account || d);
+      setPaymentReference(d.payment_reference || d.reference || `BOOK-${booking.id}`);
+    } catch (e) {
+      console.warn('Could not load payment details', e);
+    }
   };
 
   const closePaymentModal = () => {
@@ -213,10 +223,8 @@ const BookingsPageContent = () => {
     if (!processingBooking || confirmingPay) return;
     setConfirmingPay(true);
     try {
-      await API.post(`bookings/${processingBooking.id}/payment/`, {
-        status: 'PENDING',
-      });
-      alert('Payment confirmed. Status updated to Pending.');
+      await API.post(`/payments/confirm-manual/${processingBooking.id}/`);
+      alert('Payment submitted for verification.');
       await loadBookings();
       setShowPaymentModal(false);
       setProcessingBooking(null);
@@ -356,6 +364,12 @@ const BookingsPageContent = () => {
             <div style={toPlainStyle(styles.paymentModalMeta)}>
               {processingBooking.service_title || 'Service Booking'} •{' '}
               <strong>{formatPrice(processingBooking.price)}</strong>
+            </div>
+            <div style={{marginTop: 12, padding: 12, background: 'rgba(15,23,42,0.9)', borderRadius: 12, fontSize: 13, lineHeight: 1.6}}>
+              <div><span style={{color:'#94a3b8'}}>Bank: </span>{platformAccount?.bank_name || platformAccount?.bankName || 'GTBank'}</div>
+              <div><span style={{color:'#94a3b8'}}>Name: </span>{platformAccount?.account_name || platformAccount?.accountName || 'Taskify Platform'}</div>
+              <div><span style={{color:'#94a3b8'}}>Number: </span><strong>{platformAccount?.account_number || platformAccount?.accountNumber || '0123456789'}</strong></div>
+              <div><span style={{color:'#94a3b8'}}>Ref: </span><span style={{color:'#60a5fa', fontFamily:'monospace'}}>{paymentReference || `BOOK-${processingBooking.id}`}</span></div>
             </div>
             <div style={toPlainStyle(styles.paymentModalActions)}>
               <button
