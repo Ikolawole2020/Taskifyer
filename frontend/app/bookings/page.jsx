@@ -219,6 +219,18 @@ const BookingsPageContent = () => {
     setProcessingBooking(null);
   };
 
+  const deleteBooking = async (id) => {
+    if (!confirm('Delete this booking? This cannot be undone.')) return;
+    try {
+      await API.delete(`bookings/${id}/`);
+      alert('Booking deleted.');
+      await loadBookings();
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.response?.data?.error || 'Could not delete booking.';
+      alert(msg);
+    }
+  };
+
   const confirmPayment = async () => {
     if (!processingBooking || confirmingPay) return;
     setConfirmingPay(true);
@@ -350,6 +362,15 @@ const BookingsPageContent = () => {
                   >
                     View Details
                   </button>
+                  {isCustomer && (
+                    <button
+                      type="button"
+                      style={{...toPlainStyle(styles.detailsBtn), backgroundColor: '#7f1d1d', borderColor: '#ef4444', color: '#fecaca'}}
+                      onClick={() => deleteBooking(item.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );
