@@ -56,7 +56,7 @@ export default function ServiceDetailPage() {
 
   const confirmPayment = async () => {
     try {
-      await API.post(`/bookings/${processingBooking?.id}/payment/`, {
+      await API.post(`/bookings/${processingBooking?.id}/record_payment/`, {
         status: 'PENDING',
       });
       showToast('Booking created successfully!', 'success');
@@ -88,17 +88,34 @@ export default function ServiceDetailPage() {
       return;
     }
 
-    setProcessingBooking({
-      service_id: service.id,
-      title: service.title,
-      price: service.price,
-      scheduled_date: formData.scheduled_date,
-      scheduled_time: formData.scheduled_time,
-      address: formData.address,
-      city: formData.city,
-    });
-
-    setShowPaymentModal(true);
+    // First create the booking on the server
+    try {
+      const res = await API.post('/bookings/', {
+        service: service.id,
+        provider_id: service.provider?.id,
+        title: service.title,
+        description: service.description,
+        scheduled_date: formData.scheduled_date,
+        scheduled_time: formData.scheduled_time,
+        address: formData.address,
+        city: formData.city,
+        price: service.price,
+      });
+      setProcessingBooking({
+        id: res.data.id,
+        service_id: service.id,
+        title: service.title,
+        price: service.price,
+        scheduled_date: formData.scheduled_date,
+        scheduled_time: formData.scheduled_time,
+        address: formData.address,
+        city: formData.city,
+      });
+      setShowPaymentModal(true);
+    } catch (err) {
+      console.error('Failed to create booking:', err);
+      showToast('Failed to create booking. Please try again.', 'error');
+    }
   };
 
   const getInitials = (name = '') =>

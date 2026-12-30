@@ -143,27 +143,6 @@ const BookingsPageContent = () => {
     loadBookings();
   }, [loadBookings]);
 
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
-
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
-  };
-
-  const loadPlatformAccount = async () => {
-    try {
-      const res = await API.get('platform-account/');
-      setPlatformAccount(res.data);
-    } catch (e) {
-      console.warn('Could not load platform account details:', e);
-    }
-  };
-
-  useEffect(() => {
-    if (showPaymentModal) {
-      loadPlatformAccount();
-    }
-  }, [showPaymentModal]);
 
   const requestedBookingId = useMemo(() => {
     const fromQuery =

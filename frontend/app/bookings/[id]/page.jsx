@@ -320,23 +320,23 @@ export default function BookingDetailPage() {
         )}
 
         <button
-            type="button"
-            onClick={() => router.push('/bookings')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              background: 'transparent',
-              border: '1px solid rgba(255,255,255,0.14)',
-              color: '#cbd5e1',
-              padding: '10px 16px',
-              borderRadius: 10,
-              fontSize: 13,
-              cursor: 'pointer',
-            }}
-          >
-            ← Back to Bookings
-          </button>
+          type="button"
+          onClick={() => router.push('/bookings')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'transparent',
+            border: '1px solid rgba(255,255,255,0.14)',
+            color: '#cbd5e1',
+            padding: '10px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          ← Back to Bookings
+        </button>
           {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
             <button
               type="button"
@@ -345,7 +345,6 @@ export default function BookingDetailPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 8,
-                marginLeft: 16,
                 background: 'rgba(239, 68, 68, 0.1)',
                 border: '1px solid rgba(239, 68, 68, 0.3)',
                 color: '#ef4444',
@@ -358,7 +357,6 @@ export default function BookingDetailPage() {
               Delete Booking
             </button>
           )}
-        </div>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.db.models import Q
 from .models import Booking, ChatRoom, Message, ProviderLocation, booking_is_paid, booking_chat_allowed
 from payments.models import Payment
+from payments.services import get_or_create_payment
 from .serializers import BookingSerializer, ChatRoomSerializer, MessageSerializer
 from users.models import Notification
 from core.push import send_push_to_user
@@ -180,9 +181,7 @@ class BookingViewSet(viewsets.ModelViewSet):
         user = request.user
         if booking.customer != user:
             return Response({'error': 'Only the customer can record payment.'}, status=status.HTTP_403_FORBIDDEN)
-        payment = getattr(booking, 'payment', None)
-        if not payment:
-            return Response({'error': 'Booking has no payment record.'}, status=status.HTTP_404_NOT_FOUND)
+        payment = get_or_create_payment(booking)
         if payment.status == Payment.Status.CONFIRMED:
             return Response({'error': 'Payment already confirmed.'}, status=status.HTTP_400_BAD_REQUEST)
         if payment.status == Payment.Status.FAILED:
