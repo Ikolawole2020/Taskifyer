@@ -38,6 +38,16 @@ class BookingViewSet(viewsets.ModelViewSet):
                           f"{self.request.user.username} requested your service: {booking.title or booking.service.title}",
                           {"bookingId": booking.id})
 
+    def destroy(self, request, *args, **kwargs):
+        booking = self.get_object()
+        # Only the customer who owns the booking can delete it
+        if booking.customer != request.user:
+            return Response({"error": "Only the customer can delete this booking."}, status=status.HTTP_403_FORBIDDEN)
+        # Optionally block delete after payment is confirmed
+        if booking.status in (Booking.Status.PAYMENT_CONFIRMED, Booking.Status.ACCEPTED, Booking.Status.IN_PROGRESS, Booking.Status.COMPLETED):
+            return Response({"error": "Cannot delete a booking that has been paid or started. Cancel it instead."}, status=status.HTTP_400_BAD_REQUEST)
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
         booking = self.get_object()

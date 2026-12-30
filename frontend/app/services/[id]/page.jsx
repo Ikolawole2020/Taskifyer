@@ -28,6 +28,9 @@ export default function ServiceDetailPage() {
 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [processingBooking, setProcessingBooking] = useState(null);
+  const [platformAccount, setPlatformAccount] = useState(null);
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
 
   useEffect(() => {
     const fetchService = async () => {
@@ -55,19 +58,15 @@ export default function ServiceDetailPage() {
   };
 
   const confirmPayment = async () => {
+    if (!processingBooking?.id) return;
     try {
-      await API.post(`/bookings/${processingBooking?.id}/record_payment/`, {
-        status: 'PENDING',
-      });
-      showToast('Booking created successfully!', 'success');
-      setTimeout(() => router.push('/bookings'), 1200);
+      await API.post(`/payments/confirm-manual/${processingBooking.id}/`);
+      showToast('Payment submitted! Admin will verify shortly.', 'success');
+      setTimeout(() => router.push('/bookings'), 1500);
     } catch (error) {
       const data = error.response?.data;
-      let detail =
-        data?.detail ||
-        data?.error ||
-        'Failed to create booking';
-      showToast(detail || 'Failed to create booking', 'error');
+      const detail = data?.detail || data?.error || 'Failed to confirm payment';
+      showToast(detail, 'error');
     } finally {
       setShowPaymentModal(false);
       setProcessingBooking(null);
@@ -88,33 +87,39 @@ export default function ServiceDetailPage() {
       return;
     }
 
-    // First create the booking on the server
+    setBookingLoading(true);
     try {
-      const res = await API.post('/bookings/', {
-        service: service.id,
-        provider_id: service.provider?.id,
-        title: service.title,
-        description: service.description,
-        scheduled_date: formData.scheduled_date,
-        scheduled_time: formData.scheduled_time,
-        address: formData.address,
-        city: formData.city,
-        price: service.price,
-      });
-      setProcessingBooking({
-        id: res.data.id,
+      // 1. Create the booking
+      const bookingRes = await API.post('/bookings/', {
         service_id: service.id,
+        provider_id: service.provider?.id || service.provider_id,
         title: service.title,
-        price: service.price,
+        description: service.description || '',
         scheduled_date: formData.scheduled_date,
         scheduled_time: formData.scheduled_time,
         address: formData.address,
-        city: formData.city,
+        city: formData.city || 'Lagos',
+        price: service.price,
+        customer_note: formData.customer_note || '',
       });
+
+      const booking = bookingRes.data;
+      setProcessingBooking(booking);
+
+      // 2. Initialize payment to get platform account details
+      const payRes = await API.post(`/payments/initialize/${booking.id}/`);
+      const data = payRes.data;
+      setPlatformAccount(data.platform_account || data);
+      setPaymentReference(data.payment_reference || data.reference || `BOOK-${booking.id}`);
+      setPaymentAmount(data.amount || service.price);
+
       setShowPaymentModal(true);
-    } catch (err) {
-      console.error('Failed to create booking:', err);
-      showToast('Failed to create booking. Please try again.', 'error');
+    } catch (error) {
+      const data = error.response?.data;
+      const detail = data?.detail || data?.error || data?.provider_id?.[0] || 'Failed to create booking';
+      showToast(typeof detail === 'string' ? detail : 'Failed to create booking', 'error');
+    } finally {
+      setBookingLoading(false);
     }
   };
 
@@ -392,25 +397,59 @@ export default function ServiceDetailPage() {
 
                 {/* Payment Modal */}
                 {showPaymentModal && (
-                  <div className="fixed inset-0 bg-black/60 backdrop-blur-zxl z-50 flex items-center justify-center p-4">
-                    <div className="bg-slate-950/90 rounded-3xl p-8 w-full max-w-md mx-4 shadow-2xl border border-white/5">
-                      <span className="text-xl text-slate-400 font-bold mb-4 close-modal-btn">✕</span>
-                      <h3 className="text-2xl font-bold text-white mb-4">Confirm Payment</h3>
-                      <p className="text-slate-400 text-sm mb-6">
-                        Please confirm you've sent the payment via bank transfer. An admin will verify and activate your booking.
+                  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-slate-950/95 rounded-3xl p-6 sm:p-8 w-full max-w-md mx-4 shadow-2xl border border-white/10 relative">
+                      <button
+                        type="button"
+                        onClick={closePaymentModal}
+                        className="absolute top-4 right-4 text-slate-400 hover:text-white text-xl"
+                      >
+                        ✕
+                      </button>
+                      <h3 className="text-2xl font-bold text-white mb-2">Pay via Bank Transfer</h3>
+                      <p className="text-slate-400 text-sm mb-5">
+                        Transfer the exact amount to the account below. Use the reference so we can match your payment.
                       </p>
-                      <div className="space-y-4">
+
+                      <div className="bg-slate-900/80 border border-white/10 rounded-2xl p-4 mb-5 space-y-2.5 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Bank</span>
+                          <span className="text-white font-medium">{platformAccount?.bank_name || platformAccount?.bankName || 'Guaranty Trust Bank'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Account Name</span>
+                          <span className="text-white font-medium">{platformAccount?.account_name || platformAccount?.accountName || 'Taskify Platform'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Account Number</span>
+                          <span className="text-white font-semibold tracking-wide">{platformAccount?.account_number || platformAccount?.accountNumber || '0123456789'}</span>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t border-white/10">
+                          <span className="text-slate-400">Amount</span>
+                          <span className="text-emerald-400 font-bold">₦{Number(paymentAmount || service?.price || 0).toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Reference</span>
+                          <span className="text-blue-400 font-mono text-xs">{paymentReference}</span>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-500 mb-5">
+                        After transferring, tap the button below. An admin will verify and confirm your booking.
+                      </p>
+
+                      <div className="space-y-3">
                         <button
                           type="button"
                           onClick={closePaymentModal}
-                          className="w-full bg-slate-800/50 border border-white/30 rounded-xl px-6 py-3 text-sm font-medium text-slate-300 hover:bg-slate-700 transition-colors"
+                          className="w-full bg-slate-800/50 border border-white/20 rounded-xl px-6 py-3 text-sm font-medium text-slate-300 hover:bg-slate-700 transition-colors"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={confirmPayment}
-                          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-3 rounded-xl transition-colors"
+                          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-xl transition-colors"
                         >
                           I've sent the money
                         </button>

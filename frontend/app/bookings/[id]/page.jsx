@@ -53,15 +53,13 @@ export default function BookingDetailPage() {
     if (!booking || paying) return;
     setPaying(true);
     try {
-      await API.post('/payments/', {
-        booking: booking.id,
-        amount: Number(booking.price ?? 0),
-        type: 'customer',
-      });
-      showToast('Payment processed successfully.', 'success');
+      // Initialize to ensure payment record exists, then mark as sent
+      await API.post(`/payments/initialize/${booking.id}/`).catch(() => {});
+      await API.post(`/payments/confirm-manual/${booking.id}/`);
+      showToast('Payment submitted for verification.', 'success');
       await fetchBooking();
     } catch (error) {
-      showToast(error?.response?.data?.detail || 'Payment failed.', 'error');
+      showToast(error?.response?.data?.detail || error?.response?.data?.error || 'Payment failed.', 'error');
     } finally {
       setPaying(false);
     }
