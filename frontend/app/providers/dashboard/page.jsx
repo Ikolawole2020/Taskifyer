@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import API from '@/lib/api';
@@ -13,40 +13,54 @@ export default function ProviderDashboard() {
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const currentUser = await getCurrentUser();
+
+      if (!currentUser) {
+        router.push('/login');
+        return;
+      }
+
+      if (currentUser.role !== 'PROVIDER') {
+        router.push('/');
+        return;
+      }
+
+      setUser(currentUser);
+
+      const [bookingsRes, servicesRes] = await Promise.all([
+        API.get('/bookings/'),
+        API.get('/services/?mine=true'),
+      ]);
+
+      setBookings(bookingsRes.data || []);
+      setServices(servicesRes.data || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
 
   useEffect(() => {
-    const init = async () => {
-      try {
-        const currentUser = await getCurrentUser();
+    fetchData();
+  }, [fetchData]);
 
-        if (!currentUser) {
-          router.push('/login');
-          return;
-        }
-
-        if (currentUser.role !== 'PROVIDER') {
-          router.push('/');
-          return;
-        }
-
-        setUser(currentUser);
-
-        const [bookingsRes, servicesRes] = await Promise.all([
-          API.get('/bookings/'),
-          API.get('/services/?mine=true'),
-        ]);
-
-        setBookings(bookingsRes.data || []);
-        setServices(servicesRes.data || []);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    init();
-  }, [router]);
+  const handleAction = async (bookingId, action) => {
+    setActionLoading(bookingId);
+    try {
+      await API.post(`/bookings/${bookingId}/${action}/`);
+      await fetchData();
+    } catch (error) {
+      console.error(`Failed to ${action} booking:`, error);
+      alert(error?.response?.data?.detail || error?.response?.data?.error || `Failed to ${action} booking`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const pendingBookings = bookings.filter((b) => b.status === 'PENDING');
   const acceptedBookings = bookings.filter((b) => b.status === 'ACCEPTED');
@@ -179,13 +193,26 @@ export default function ProviderDashboard() {
                       {booking.scheduled_date} · {booking.scheduled_time} · ₦
                       {Number(booking.price || 0).toLocaleString()}
                     </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {booking.address}, {booking.city}
+                    </p>
                   </div>
-                  <Link
-                    href="/bookings"
-                    className="text-sm font-medium text-blue-400 hover:text-blue-300"
-                  >
-                    Review →
-                  </Link>
+                  <div className="flex gap-2 sm:ml-4">
+                    <button
+                      onClick={() => handleAction(booking.id, 'accept')}
+                      disabled={actionLoading === booking.id}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {actionLoading === booking.id ? 'Accepting...' : 'Accept'}
+                    </button>
+                    <button
+                      onClick={() => handleAction(booking.id, 'reject')}
+                      disabled={actionLoading === booking.id}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {actionLoading === booking.id ? 'Rejecting...' : 'Reject'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -217,9 +244,35 @@ export default function ProviderDashboard() {
                       {booking.scheduled_date} · {booking.address}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
-                    In Progress
-                  </span>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:ml-4">
+                    {booking.status === 'ACCEPTED' && (
+                      <button
+                        onClick={() => handleAction(booking.id, 'start')}
+                        disabled={actionLoading === booking.id}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
+                      >
+                        {actionLoading === booking.id ? 'Starting...' : 'Start Job'}
+                      </button>
+                    )}
+                    {booking.status === 'IN_PROGRESS' && (
+                      <>
+                        <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
+                          In Progress
+                        </span>
+                        <Link
+                          href={`/bookings/${booking.id}`}
+                          className="text-sm font-medium text-blue-400 hover:text-blue-300 text-center"
+                        >
+                          Share Location →
+                        </Link>
+                      </>
+                    )}
+                    {booking.status === 'AWAITING_CONFIRMATION' && (
+                      <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                        Awaiting Confirmation
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

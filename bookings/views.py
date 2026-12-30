@@ -81,6 +81,30 @@ class BookingViewSet(viewsets.ModelViewSet):
         return Response({"message": "Booking rejected", "status": booking.status})
 
     @action(detail=True, methods=['post'])
+    def start(self, request, pk=None):
+        """Provider starts the job (ACCEPTED -> IN_PROGRESS)."""
+        booking = self.get_object()
+        if request.user.role != 'PROVIDER' or booking.provider.user != request.user:
+            return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
+        if booking.status != Booking.Status.ACCEPTED:
+            return Response(
+                {"error": f"Can only start a booking that is accepted. Current status: {booking.status}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        booking.status = Booking.Status.IN_PROGRESS
+        booking.save(update_fields=['status'])
+        
+        Notification.objects.create(
+            user=booking.customer,
+            title="Job Started",
+            message=f"The provider has started working on '{booking.title or booking.service.title}'."
+        )
+        send_push_to_user(booking.customer, "Job Started",
+                          f"Provider started job #{booking.id}. Track their location in the app.", {"bookingId": booking.id})
+        
+        return Response({"message": "Job started. You can now share your location.", "status": booking.status})
+
+    @action(detail=True, methods=['post'])
     def complete(self, request, pk=None):
         booking = self.get_object()
         if request.user.role != 'PROVIDER' or booking.provider.user != request.user:
