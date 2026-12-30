@@ -87,12 +87,32 @@ export default function ServiceDetailPage() {
       return;
     }
 
+    // Validate required fields
+    if (!formData.scheduled_date) {
+      showToast('Please select a date', 'error');
+      return;
+    }
+    if (!formData.scheduled_time) {
+      showToast('Please select a time', 'error');
+      return;
+    }
+    if (!formData.address.trim()) {
+      showToast('Please enter an address', 'error');
+      return;
+    }
+
+    const providerId = service.provider?.id || service.provider_id;
+    if (!providerId) {
+      showToast('Service provider not found. Please try another service.', 'error');
+      return;
+    }
+
     setBookingLoading(true);
     try {
       // 1. Create the booking
-      const bookingRes = await API.post('/bookings/', {
+      const payload = {
         service_id: service.id,
-        provider_id: service.provider?.id || service.provider_id,
+        provider_id: providerId,
         title: service.title,
         description: service.description || '',
         scheduled_date: formData.scheduled_date,
@@ -101,7 +121,10 @@ export default function ServiceDetailPage() {
         city: formData.city || 'Lagos',
         price: service.price,
         customer_note: formData.customer_note || '',
-      });
+      };
+      console.log('Booking payload:', payload);
+      
+      const bookingRes = await API.post('/bookings/', payload);
 
       const booking = bookingRes.data;
       setProcessingBooking(booking);
@@ -115,9 +138,10 @@ export default function ServiceDetailPage() {
 
       setShowPaymentModal(true);
     } catch (error) {
+      console.error('Booking error:', error.response?.data, error.response?.status);
       const data = error.response?.data;
-      const detail = data?.detail || data?.error || data?.provider_id?.[0] || 'Failed to create booking';
-      showToast(typeof detail === 'string' ? detail : 'Failed to create booking', 'error');
+      const detail = data?.detail || data?.error || data?.provider_id?.[0] || data?.service_id?.[0] || data?.scheduled_date?.[0] || data?.scheduled_time?.[0] || data?.address?.[0] || data?.price?.[0] || 'Failed to create booking';
+      showToast(typeof detail === 'string' ? detail : JSON.stringify(detail), 'error');
     } finally {
       setBookingLoading(false);
     }
