@@ -16,6 +16,12 @@ export default function ProviderDashboard() {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => setToast({ show: false, message: '', type }), 3000);
+  }, []);
 
   useEffect(() => {
     const init = async () => {
@@ -50,6 +56,42 @@ export default function ProviderDashboard() {
 
     init();
   }, [router]);
+
+  // Accept/reject booking functions
+  const acceptBooking = async (bookingId) => {
+    try {
+      const res = await API.post(`/bookings/${bookingId}/accept/`);
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'ACCEPTED', accepted_at: new Date() } : b));
+      setMessages(prev => [...prev, { content: 'Booking accepted', type: 'system', time: new Date() }]);
+      fetchBookings(); // refresh bookings
+      showToast('Booking accepted successfully', 'success');
+    } catch (error) {
+      showToast(error?.response?.data?.detail || 'Failed to accept booking', 'error');
+    }
+  };
+
+  const rejectBooking = async (bookingId) => {
+    if (!confirm('Are you sure you want to reject this booking?')) return;
+    try {
+      const res = await API.post(`/bookings/${bookingId}/reject/`);
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'CANCELLED' } : b));
+      setMessages(prev => [...prev, { content: 'Booking rejected', type: 'system', time: new Date() }]);
+      fetchBookings(); // refresh bookings
+      showToast('Booking rejected', 'error');
+    } catch (error) {
+      showToast(error?.response?.data?.detail || 'Failed to reject booking', 'error');
+    }
+  };
+
+  const fetchBookings = async () => {
+    try {
+      const currentUser = await getCurrentUser();
+      const res = await API.get('/bookings/');
+      setBookings(res.data || []);
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   // Chat / messages functionality
   useEffect(() => {
@@ -199,12 +241,20 @@ export default function ProviderDashboard() {
                       {Number(booking.price || 0).toLocaleString()}
                     </p>
                   </div>
-                  <Link
-                    href="/bookings"
-                    className="text-sm font-medium text-blue-400 hover:text-blue-300"
-                  >
-                    Review →
-                  </Link>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => acceptBooking(booking.id)}
+                      className="bg-green-600 hover:bg-green-500 text-white font-semibold px-4 py-2 rounded-lg transition"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      onClick={() => rejectBooking(booking.id)}
+                      className="bg-red-600 hover:bg-red-500 text-white font-semibold px-4 py-2 rounded-lg transition"
+                    >
+                      Reject
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -307,6 +357,27 @@ export default function ProviderDashboard() {
             </button>
           </form>
         </div>
+
+        {/* Toast Notification */}
+        {toast.show && (
+          <div
+            style={{
+              position: 'fixed',
+              bottom: 20,
+              right: 20,
+              zIndex: 60,
+              padding: '12px 16px',
+              borderRadius: 12,
+              fontSize: 13,
+              fontWeight: 600,
+              color: toast.type === 'error' ? 'rgba(220, 38, 38, 0.92)' : 'rgba(16, 185, 129, 0.92)',
+              backgroundColor: toast.type === 'error' ? 'rgba(220, 38, 38, 0.92)' : 'rgba(16, 185, 129, 0.92)',
+              border: '1px solid rgba(255,255,255,0.18)',
+            }}
+          >
+            {toast.message}
+          </div>
+        )}
 
     </div>
   );
