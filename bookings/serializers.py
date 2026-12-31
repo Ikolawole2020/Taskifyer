@@ -31,11 +31,6 @@ class BookingSerializer(serializers.ModelSerializer):
 
     payment_status = serializers.SerializerMethodField()
     booking_chat_allowed = serializers.SerializerMethodField()
-    chat_room_id = serializers.SerializerMethodField()
-
-    def get_chat_room_id(self, obj):
-        chat_room = getattr(obj, 'chat_room', None)
-        return chat_room.id if chat_room else None
 
     def get_payment_status(self, obj):
         payment = getattr(obj, 'payment', None)
