@@ -116,8 +116,9 @@ const BookingsPageContent = () => {
   const [confirmingPay, setConfirmingPay] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [processingBooking, setProcessingBooking] = useState(null);
-  const [handledPromptKey, setHandledPromptKey] = useState('');
   const [platformAccount, setPlatformAccount] = useState(null);
+  const [paymentReference, setPaymentReference] = useState('');
+  const [handledPromptKey, setHandledPromptKey] = useState('');
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -143,27 +144,6 @@ const BookingsPageContent = () => {
     loadBookings();
   }, [loadBookings]);
 
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
-
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
-  };
-
-  const loadPlatformAccount = async () => {
-    try {
-      const res = await API.get('platform-account/');
-      setPlatformAccount(res.data);
-    } catch (e) {
-      console.warn('Could not load platform account details:', e);
-    }
-  };
-
-  useEffect(() => {
-    if (showPaymentModal) {
-      loadPlatformAccount();
-    }
-  }, [showPaymentModal]);
 
   const requestedBookingId = useMemo(() => {
     const fromQuery =
@@ -221,9 +201,17 @@ const BookingsPageContent = () => {
     return matchesFilter && matchesSearch;
   });
 
-  const payBooking = (booking) => {
+  const payBooking = async (booking) => {
     setProcessingBooking(booking);
     setShowPaymentModal(true);
+    try {
+      const res = await API.post(`/payments/initialize/${booking.id}/`);
+      const d = res.data;
+      setPlatformAccount(d.platform_account || d);
+      setPaymentReference(d.payment_reference || d.reference || `BOOK-${booking.id}`);
+    } catch (e) {
+      console.warn('Could not load payment details', e);
+    }
   };
 
   const closePaymentModal = () => {
@@ -236,8 +224,8 @@ const BookingsPageContent = () => {
     if (!processingBooking || confirmingPay) return;
     setConfirmingPay(true);
     try {
-      await API.post(`bookings/${processingBooking.id}/record_payment/`);
-      alert('Payment recorded. Status updated to Pending for confirmation.');
+      await API.post(`/payments/confirm-manual/${processingBooking.id}/`);
+      alert('Payment submitted for verification.');
       await loadBookings();
       setShowPaymentModal(false);
       setProcessingBooking(null);
@@ -374,16 +362,10 @@ const BookingsPageContent = () => {
                   >
                     View Details
                   </button>
-                  {item.status !== 'PENDING' && item.status !== 'CANCELLED' && (
+                  {isCustomer && (
                     <button
                       type="button"
-                      style={{
-                        ...toPlainStyle(styles.payBtn),
-                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                        color: '#ef4444',
-                        borderColor: '#dc2626',
-                        marginTop: 8,
-                      }}
+                      style={{...toPlainStyle(styles.detailsBtn), backgroundColor: '#7f1d1d', borderColor: '#ef4444', color: '#fecaca'}}
                       onClick={() => deleteBooking(item.id)}
                     >
                       Delete
@@ -404,20 +386,11 @@ const BookingsPageContent = () => {
               {processingBooking.service_title || 'Service Booking'} •{' '}
               <strong>{formatPrice(processingBooking.price)}</strong>
             </div>
-            <div className="text-slate-400 text-sm mb-4" style={{ padding: '0 24px' }}>
-              <strong>Platform Account Details:</strong>
-              <br />
-              {platformAccount ? (
-                <>
-                  <span style={{ color: '#f8fafc' }}>Account Name: {platformAccount.accountName || platformAccount.bankName || 'Platform Account'}</span>
-                  <br />
-                  <span style={{ color: '#f8fafc' }}>Account Number: {platformAccount.accountNumber || '0123456789'}</span>
-                  <br />
-                  <span style={{ color: '#f8fafc' }}>Bank: {platformAccount.bankName || 'Bank'}</span>
-                </>
-              ) : (
-                <span style={{ color: '#94a3b8' }}>Loading account details...</span>
-              )}
+            <div style={{marginTop: 12, padding: 12, background: 'rgba(15,23,42,0.9)', borderRadius: 12, fontSize: 13, lineHeight: 1.6}}>
+              <div><span style={{color:'#94a3b8'}}>Bank: </span>{platformAccount?.bank_name || platformAccount?.bankName || 'GTBank'}</div>
+              <div><span style={{color:'#94a3b8'}}>Name: </span>{platformAccount?.account_name || platformAccount?.accountName || 'Taskify Platform'}</div>
+              <div><span style={{color:'#94a3b8'}}>Number: </span><strong>{platformAccount?.account_number || platformAccount?.accountNumber || '0123456789'}</strong></div>
+              <div><span style={{color:'#94a3b8'}}>Ref: </span><span style={{color:'#60a5fa', fontFamily:'monospace'}}>{paymentReference || `BOOK-${processingBooking.id}`}</span></div>
             </div>
             <div style={toPlainStyle(styles.paymentModalActions)}>
               <button

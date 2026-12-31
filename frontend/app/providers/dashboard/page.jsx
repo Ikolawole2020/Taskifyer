@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import API from '@/lib/api';
@@ -13,101 +13,54 @@ export default function ProviderDashboard() {
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [isSending, setIsSending] = useState(false);
-  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [actionLoading, setActionLoading] = useState(null);
 
-  const showToast = useCallback((message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type }), 3000);
-  }, []);
-
-  useEffect(() => {
-    const init = async () => {
-      try {
-        const currentUser = await getCurrentUser();
-
-        if (!currentUser) {
-          router.push('/login');
-          return;
-        }
-
-        if (currentUser.role !== 'PROVIDER') {
-          router.push('/');
-          return;
-        }
-
-        setUser(currentUser);
-
-        const [bookingsRes, servicesRes] = await Promise.all([
-          API.get('/bookings/'),
-          API.get('/services/?mine=true'),
-        ]);
-
-        setBookings(bookingsRes.data || []);
-        setServices(servicesRes.data || []);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    init();
-  }, [router]);
-
-  // Accept/reject booking functions
-  const acceptBooking = async (bookingId) => {
-    try {
-      const res = await API.post(`/bookings/${bookingId}/accept/`);
-      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'ACCEPTED', accepted_at: new Date() } : b));
-      setMessages(prev => [...prev, { content: 'Booking accepted', type: 'system', time: new Date() }]);
-      fetchBookings(); // refresh bookings
-      showToast('Booking accepted successfully', 'success');
-    } catch (error) {
-      showToast(error?.response?.data?.detail || 'Failed to accept booking', 'error');
-    }
-  };
-
-  const rejectBooking = async (bookingId) => {
-    if (!confirm('Are you sure you want to reject this booking?')) return;
-    try {
-      const res = await API.post(`/bookings/${bookingId}/reject/`);
-      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'CANCELLED' } : b));
-      setMessages(prev => [...prev, { content: 'Booking rejected', type: 'system', time: new Date() }]);
-      fetchBookings(); // refresh bookings
-      showToast('Booking rejected', 'error');
-    } catch (error) {
-      showToast(error?.response?.data?.detail || 'Failed to reject booking', 'error');
-    }
-  };
-
-  const fetchBookings = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const currentUser = await getCurrentUser();
-      const res = await API.get('/bookings/');
-      setBookings(res.data || []);
+
+      if (!currentUser) {
+        router.push('/login');
+        return;
+      }
+
+      if (currentUser.role !== 'PROVIDER') {
+        router.push('/');
+        return;
+      }
+
+      setUser(currentUser);
+
+      const [bookingsRes, servicesRes] = await Promise.all([
+        API.get('/bookings/'),
+        API.get('/services/?mine=true'),
+      ]);
+
+      setBookings(bookingsRes.data || []);
+      setServices(servicesRes.data || []);
     } catch (error) {
       console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleAction = async (bookingId, action) => {
+    setActionLoading(bookingId);
+    try {
+      await API.post(`/bookings/${bookingId}/${action}/`);
+      await fetchData();
+    } catch (error) {
+      console.error(`Failed to ${action} booking:`, error);
+      alert(error?.response?.data?.detail || error?.response?.data?.error || `Failed to ${action} booking`);
+    } finally {
+      setActionLoading(null);
     }
   };
-
-  // Chat / messages functionality
-  useEffect(() => {
-    const fetchMessages = async () => {
-      try {
-        const res = await API.get('/messages/');
-        setMessages(res.data || []);
-      } catch (error) {
-        console.log('Messages fetch pending');
-      }
-    };
-
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 3000);
-    return () => clearInterval(interval);
-  }, [router]);
 
   const pendingBookings = bookings.filter((b) => b.status === 'PENDING');
   const acceptedBookings = bookings.filter((b) => b.status === 'ACCEPTED');
@@ -240,19 +193,24 @@ export default function ProviderDashboard() {
                       {booking.scheduled_date} · {booking.scheduled_time} · ₦
                       {Number(booking.price || 0).toLocaleString()}
                     </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {booking.address}, {booking.city}
+                    </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 sm:ml-4">
                     <button
-                      onClick={() => acceptBooking(booking.id)}
-                      className="bg-green-600 hover:bg-green-500 text-white font-semibold px-4 py-2 rounded-lg transition"
+                      onClick={() => handleAction(booking.id, 'accept')}
+                      disabled={actionLoading === booking.id}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Accept
+                      {actionLoading === booking.id ? 'Accepting...' : 'Accept'}
                     </button>
                     <button
-                      onClick={() => rejectBooking(booking.id)}
-                      className="bg-red-600 hover:bg-red-500 text-white font-semibold px-4 py-2 rounded-lg transition"
+                      onClick={() => handleAction(booking.id, 'reject')}
+                      disabled={actionLoading === booking.id}
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Reject
+                      {actionLoading === booking.id ? 'Rejecting...' : 'Reject'}
                     </button>
                   </div>
                 </div>
@@ -286,99 +244,41 @@ export default function ProviderDashboard() {
                       {booking.scheduled_date} · {booking.address}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-3 py-1 rounded-full">
-                    In Progress
-                  </span>
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:ml-4">
+                    {booking.status === 'ACCEPTED' && (
+                      <button
+                        onClick={() => handleAction(booking.id, 'start')}
+                        disabled={actionLoading === booking.id}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
+                      >
+                        {actionLoading === booking.id ? 'Starting...' : 'Start Job'}
+                      </button>
+                    )}
+                    {booking.status === 'IN_PROGRESS' && (
+                      <>
+                        <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
+                          In Progress
+                        </span>
+                        <Link
+                          href={`/bookings/${booking.id}`}
+                          className="text-sm font-medium text-blue-400 hover:text-blue-300 text-center"
+                        >
+                          Share Location →
+                        </Link>
+                      </>
+                    )}
+                    {booking.status === 'AWAITING_CONFIRMATION' && (
+                      <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                        Awaiting Confirmation
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </section>
       </main>
-
-        {/* Chat Section */}
-        <div className="bg-slate-950/50 border border-white/10 rounded-2xl p-6 mt-8">
-          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-            <span className="w-2 h-2 bg-green-500 rounded-full" />
-            Messages
-          </h3>
-          <div className="space-y-3 max-h-96 overflow-y-auto" style={{ minHeight: '200px' }}>
-            {messages.length > 0 ? (
-              messages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-xs lg:max-w-md px-4 py-2.5 rounded-2xl ${
-                      msg.type === 'user'
-                        ? 'bg-blue-600 text-white rounded-br-sm'
-                        : 'bg-slate-800 text-white border border-white/10 rounded-bl-sm'
-                    }`}
-                  >
-                    <p className="text-sm">{msg.content}</p>
-                    <p className={`text-xs mt-1 ${msg.type === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
-                      {msg.time ? new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                    </p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-center text-slate-500 py-8">
-                <p className="text-sm">No messages yet. Start a conversation!</p>
-              </div>
-            )}
-          </div>
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            if (!newMessage.trim() || isSending) return;
-            setIsSending(true);
-            API.post('/messages/', { content: newMessage, type: 'user' })
-              .then(() => {
-                setNewMessage('');
-                setMessages(prev => [...prev, { content: newMessage, type: 'user', time: new Date() }]);
-              })
-              .finally(() => setIsSending(false));
-          }}>
-            <input
-              type="text"
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Type a message..."
-              className="flex-1 bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500/50 transition"
-              disabled={isSending}
-            />
-            <button
-              type="submit"
-              disabled={!newMessage.trim() || isSending}
-              className="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-6 py-3 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSending ? 'Sending...' : 'Send'}
-            </button>
-          </form>
-        </div>
-
-        {/* Toast Notification */}
-        {toast.show && (
-          <div
-            style={{
-              position: 'fixed',
-              bottom: 20,
-              right: 20,
-              zIndex: 60,
-              padding: '12px 16px',
-              borderRadius: 12,
-              fontSize: 13,
-              fontWeight: 600,
-              color: toast.type === 'error' ? 'rgba(220, 38, 38, 0.92)' : 'rgba(16, 185, 129, 0.92)',
-              backgroundColor: toast.type === 'error' ? 'rgba(220, 38, 38, 0.92)' : 'rgba(16, 185, 129, 0.92)',
-              border: '1px solid rgba(255,255,255,0.18)',
-            }}
-          >
-            {toast.message}
-          </div>
-        )}
-
     </div>
   );
 }
