@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import API from '@/lib/api';
 import { useAuth } from '@/lib/auth.client';
@@ -62,6 +62,27 @@ export default function BookingDetailPage() {
       showToast(error?.response?.data?.detail || error?.response?.data?.error || 'Payment failed.', 'error');
     } finally {
       setPaying(false);
+    }
+  };
+
+  const deleteBooking = async () => {
+    if (!confirm('Are you sure you want to delete this booking?')) return;
+    try {
+      await API.post(`/bookings/${id}/cancel/`);
+      showToast('Booking deleted successfully!', 'success');
+      setTimeout(() => router.push('/bookings'), 1500);
+    } catch (error) {
+      showToast(error?.response?.data?.detail || 'Failed to delete booking', 'error');
+    }
+  };
+
+  const handleProviderAction = async (action) => {
+    try {
+      await API.post(`/bookings/${id}/${action}/`);
+      showToast(`Booking ${action}ed successfully!`, 'success');
+      await fetchBooking();
+    } catch (error) {
+      showToast(error?.response?.data?.detail || error?.response?.data?.error || `Failed to ${action} booking`, 'error');
     }
   };
 
@@ -134,6 +155,7 @@ export default function BookingDetailPage() {
   }
 
   const isCustomer = Boolean(user && booking.customer_id === user.id);
+  const isProvider = Boolean(user && user.role === 'PROVIDER' && booking.provider?.user?.id === user.id);
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
   const statusInfo = STATUS_STYLES[status] || {
     bg: 'rgba(148, 163, 184, 0.16)',
@@ -306,6 +328,94 @@ export default function BookingDetailPage() {
           </div>
         )}
 
+        {/* Provider Actions */}
+        {isProvider && (
+          <div style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            {status === 'PENDING' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleProviderAction('accept')}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: 10,
+                    border: 'none',
+                    backgroundColor: '#10b981',
+                    color: '#ffffff',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Accept Booking
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleProviderAction('reject')}
+                  style={{
+                    padding: '10px 18px',
+                    borderRadius: 10,
+                    border: 'none',
+                    backgroundColor: '#ef4444',
+                    color: '#ffffff',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Reject Booking
+                </button>
+              </>
+            )}
+            {status === 'ACCEPTED' && (
+              <button
+                type="button"
+                onClick={() => handleProviderAction('start')}
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: 10,
+                  border: 'none',
+                  backgroundColor: '#3b82f6',
+                  color: '#ffffff',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Start Job
+              </button>
+            )}
+            {(status === 'ACCEPTED' || status === 'IN_PROGRESS') && (
+              <button
+                type="button"
+                onClick={() => handleProviderAction('complete')}
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: 10,
+                  border: 'none',
+                  backgroundColor: '#8b5cf6',
+                  color: '#ffffff',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Mark Complete
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Provider Location Sharing (when IN_PROGRESS) */}
+        {isProvider && status === 'IN_PROGRESS' && (
+          <ProviderLocationSharing bookingId={id} />
+        )}
+
+        {/* Customer Location Viewing (when IN_PROGRESS) */}
+        {isCustomer && status === 'IN_PROGRESS' && (
+          <CustomerLocationViewing bookingId={id} />
+        )}
+
         <button
           type="button"
           onClick={() => router.push('/bookings')}
@@ -324,7 +434,340 @@ export default function BookingDetailPage() {
         >
           ← Back to Bookings
         </button>
+          {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
+            <button
+              type="button"
+              onClick={deleteBooking}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                color: '#ef4444',
+                padding: '10px 16px',
+                borderRadius: 10,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Delete Booking
+            </button>
+          )}
       </div>
+    </div>
+  );
+}
+
+// Provider Location Sharing Component
+function ProviderLocationSharing({ bookingId }) {
+  const [sharing, setSharing] = useState(false);
+  const [location, setLocation] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const watchIdRef = useRef(null);
+
+  const startSharing = async () => {
+    if (!navigator.geolocation) {
+      setError('Geolocation is not supported by your browser');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Get initial location
+      const pos = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        });
+      });
+
+      const coords = {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+      };
+
+      await updateLocation(coords);
+      setLocation(coords);
+      setSharing(true);
+
+      // Watch for location changes
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          updateLocation({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          });
+        },
+        (err) => {
+          console.error('Geolocation watch error:', err);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 5000,
+        }
+      );
+    } catch (err) {
+      setError('Failed to get location. Please enable location access.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateLocation = async (coords) => {
+    try {
+      await API.post('/provider-location/update/', {
+        booking_id: bookingId,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy,
+        is_sharing: true,
+      });
+      setLocation(coords);
+    } catch (err) {
+      console.error('Failed to update location:', err);
+    }
+  };
+
+  const stopSharing = async () => {
+    if (watchIdRef.current) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    try {
+      await API.post('/provider-location/stop/', {
+        booking_id: bookingId,
+      });
+    } catch (err) {
+      console.error('Failed to stop sharing:', err);
+    }
+
+    setSharing(false);
+    setLocation(null);
+  };
+
+  return (
+    <div
+      style={{
+        marginBottom: 18,
+        padding: 18,
+        border: '1px solid rgba(16, 185, 129, 0.3)',
+        borderRadius: 14,
+        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+      }}
+    >
+      <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#34d399', fontWeight: 700, marginBottom: 12 }}>
+        Live Location Sharing
+      </div>
+
+      {error && (
+        <div
+          style={{
+            color: '#ef4444',
+            fontSize: 13,
+            marginBottom: 12,
+            padding: 8,
+            background: 'rgba(239, 68, 68, 0.1)',
+            borderRadius: 8,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {sharing ? (
+        <div>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>Latitude:</div>
+            <div style={{ fontSize: 13, color: '#f8fafc', fontFamily: 'monospace' }}>
+              {location?.latitude?.toFixed(6)}
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>Longitude:</div>
+            <div style={{ fontSize: 13, color: '#f8fafc', fontFamily: 'monospace' }}>
+              {location?.longitude?.toFixed(6)}
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>Accuracy:</div>
+            <div style={{ fontSize: 13, color: '#f8fafc' }}>
+              ±{Math.round(location?.accuracy || 0)}m
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={stopSharing}
+            disabled={loading}
+            style={{
+              padding: '10px 18px',
+              borderRadius: 10,
+              border: 'none',
+              backgroundColor: '#ef4444',
+              color: '#ffffff',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Stop Sharing Location
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={startSharing}
+          disabled={loading}
+          style={{
+            padding: '10px 18px',
+            borderRadius: 10,
+            border: 'none',
+            backgroundColor: '#10b981',
+            color: '#ffffff',
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          {loading ? 'Starting...' : 'Start Sharing Location'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Customer Location Viewing Component
+function CustomerLocationViewing({ bookingId }) {
+  const [location, setLocation] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const intervalRef = useRef(null);
+
+  const fetchLocation = async () => {
+    try {
+      const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);
+      if (res.data?.location) {
+        setLocation(res.data.location);
+        setError(null);
+      } else {
+        setLocation(null);
+        setError(res.data?.message || 'Provider is not currently sharing location.');
+      }
+    } catch (err) {
+      console.error('Failed to fetch location:', err);
+      setError('Failed to load provider location.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLocation();
+    // Poll every 10 seconds
+    intervalRef.current = setInterval(fetchLocation, 10000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [bookingId]);
+
+  if (loading && !location) {
+    return (
+      <div
+        style={{
+          marginBottom: 18,
+          padding: 18,
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          borderRadius: 14,
+          backgroundColor: 'rgba(37, 99, 235, 0.1)',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#93c5fd', fontWeight: 700, marginBottom: 8 }}>
+          Provider Location
+        </div>
+        <div style={{ color: '#94a3b8', fontSize: 13 }}>Loading provider location...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        marginBottom: 18,
+        padding: 18,
+        border: '1px solid rgba(59, 130, 246, 0.3)',
+        borderRadius: 14,
+        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+      }}
+    >
+      <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#93c5fd', fontWeight: 700, marginBottom: 12 }}>
+        Provider Live Location
+      </div>
+
+      {error && !location && (
+        <div style={{ color: '#fbbf24', fontSize: 13 }}>
+          {error}
+        </div>
+      )}
+
+      {location && (
+        <div>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>Latitude:</div>
+            <div style={{ fontSize: 13, color: '#f8fafc', fontFamily: 'monospace' }}>
+              {location.latitude?.toFixed(6)}
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>Longitude:</div>
+            <div style={{ fontSize: 13, color: '#f8fafc', fontFamily: 'monospace' }}>
+              {location.longitude?.toFixed(6)}
+            </div>
+            {location.accuracy && (
+              <>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>Accuracy:</div>
+                <div style={{ fontSize: 13, color: '#f8fafc' }}>
+                  ±{Math.round(location.accuracy)}m
+                </div>
+              </>
+            )}
+            {location.updated_at && (
+              <>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>Last Updated:</div>
+                <div style={{ fontSize: 13, color: '#f8fafc' }}>
+                  {new Date(location.updated_at).toLocaleTimeString()}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <a
+              href={`https://www.google.com/maps?q=${location.latitude},${location.longitude}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 16px',
+                borderRadius: 10,
+                border: 'none',
+                backgroundColor: '#2563eb',
+                color: '#ffffff',
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: 'none',
+              }}
+            >
+              Open in Google Maps
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
