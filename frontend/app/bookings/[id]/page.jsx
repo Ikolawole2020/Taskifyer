@@ -24,6 +24,7 @@ export default function BookingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [messageInput, setMessageInput] = useState('');
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ show: true, message, type });
@@ -155,8 +156,10 @@ export default function BookingDetailPage() {
     );
   }
 
-  const isCustomer = Boolean(user && booking.customer_id === user.id);
-  const isProvider = Boolean(user && user.role === 'PROVIDER' && booking.provider?.user?.id === user.id);
+  const customerId = booking.customer?.id || booking.customer_id || booking.customer;
+  const providerUserId = booking.provider?.user?.id || booking.provider?.user || booking.provider?.id || booking.provider;
+  const isCustomer = Boolean(user && String(customerId) === String(user.id));
+  const isProvider = Boolean(user && (user.role === 'PROVIDER' || user.is_provider) && String(providerUserId) === String(user.id));
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
   const booking_chat_allowed = booking?.booking_chat_allowed ?? (booking?.customer_is_paid || booking?.provider_is_paid || false);
   const statusInfo = STATUS_STYLES[status] || {
@@ -411,7 +414,7 @@ export default function BookingDetailPage() {
         {isCustomer && status === 'IN_PROGRESS' && <CustomerLocationViewing bookingId={id} />}
 
         {/* Chat Section */}
-        {booking && booking_chat_allowed && (
+        {booking && (
           <div
             style={{
               marginTop: 24,
@@ -425,96 +428,107 @@ export default function BookingDetailPage() {
               Chat
             </div>
             <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
-              Messages unlocked — payment confirmed
+              {booking_chat_allowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
             </div>
-            <div
-              style={{
-                height: 200,
-                overflowY: 'auto',
-                marginBottom: 12,
-                paddingRight: 8,
-              }}
-            >
-              {booking.messages?.map((msg, i) => {
-                const isMe = msg.sender_id === user?.id;
-                const side = isMe ? 'right' : 'left';
-                const bg = isMe ? '#8b5cf6' : '#3b82f6';
-                const fg = isMe ? '#ffffff' : '#f8fafc';
-                return (
-                  <div
-                    key={i}
+            {booking_chat_allowed ? (
+              <>
+                <div
+                  style={{
+                    height: 200,
+                    overflowY: 'auto',
+                    marginBottom: 12,
+                    paddingRight: 8,
+                  }}
+                >
+                  {booking.messages?.map((msg, i) => {
+                    const isMe = String(msg.sender_id || msg.sender) === String(user?.id);
+                    const side = isMe ? 'right' : 'left';
+                    const bg = isMe ? '#8b5cf6' : '#3b82f6';
+                    const fg = isMe ? '#ffffff' : '#f8fafc';
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
+                          marginBottom: 8,
+                        }}
+                      >
+                        <div
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '12px 12px 4px 12px',
+                            backgroundColor: bg,
+                            color: fg,
+                            fontSize: 13,
+                            lineHeight: 1.4,
+                            maxWidth: '80%',
+                          }}
+                        >
+                          {msg.content}
+                        </div>
+                      </div>
+                    );
+                  }) || (
+                    <div
+                      style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
+                    >
+                      No messages yet. Start the conversation!
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <input
+                    type="text"
                     style={{
-                      display: 'flex',
-                      justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
-                      marginBottom: 8,
-                      maxWidth: '80%',
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                      color: '#f8fafc',
+                      fontSize: 13,
+                    }}
+                    placeholder="Type a message..."
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                  />
+                  <button
+                    onClick={async () => {
+                      if (!messageInput.trim()) return;
+                      try {
+                        await API.post('messages/', {
+                          booking: booking.id,
+                          content: messageInput,
+                          sender: user?.id,
+                          receiver: isCustomer ? (booking.provider?.user?.id || booking.provider?.id) : booking.customer?.id,
+                        });
+                        setMessageInput('');
+                        fetchBooking();
+                      } catch (err) {
+                        showToast('Failed to send message', 'error');
+                      }
+                    }}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '12px',
+                      border: '1px solid #8b5cf6',
+                      backgroundColor: '#8b5cf6',
+                      color: '#f8fafc',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
                     }}
                   >
-                    <div
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: '12px 12px 4px 12px',
-                        backgroundColor: bg,
-                        color: fg,
-                        fontSize: 13,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {msg.content}
-                    </div>
-                  </div>
-                );
-              }) || (
-                <div
-                  style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
-                >
-                  No messages yet. Payment confirmed — start the conversation!
+                    Send
+                  </button>
                 </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input
-                type="text"
-                style={{
-                  flex: 1,
-                  padding: '8px 12px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  backgroundColor: 'rgba(30, 41, 59, 0.5)',
-                  color: '#f8fafc',
-                  fontSize: 13,
-                }}
-                placeholder="Type a message..."
-                onChange={(e) => setMessage(e.target.value)}
-              />
-              <button
-                onClick={async () => {
-                  if (!message.trim()) return;
-                  await API.post('messages/', {
-                    booking: booking.id,
-                    content: message,
-                    sender: user?.id,
-                    receiver:
-                      booking.customer_id !== user?.id
-                        ? booking.provider.user.id
-                        : booking.customer_id,
-                  });
-                  setMessage('');
-                  fetchBooking();
-                }}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '12px',
-                  border: '1px solid #8b5cf6',
-                  backgroundColor: '#8b5cf6',
-                  color: '#f8fafc',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                Send
-              </button>
-            </div>
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '20px 0', color: '#94a3b8', fontSize: 13 }}>
+                🔒 Chat is locked until payment is confirmed.
+              </div>
+            )}
           </div>
         )}
 
