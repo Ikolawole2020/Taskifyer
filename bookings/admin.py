@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.utils.html import format_html
 from config.admin_site import admin_site
 from .models import Booking, ChatRoom, Message
+from payments.models import Payment
 
 STATUS_COLORS = {
     "PENDING": "#d97706", "ACCEPTED": "#2563eb", "IN_PROGRESS": "#7c3aed",
@@ -30,6 +31,25 @@ class BookingAdmin(admin.ModelAdmin):
     def status_badge(self, obj):
         color = STATUS_COLORS.get(obj.status, "#64748b")
         return format_html('<span style="background:{};color:#fff;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:600;">{}</span>', color, obj.status.replace("_", " ").title())
+
+    @admin.action(description='Confirm payment for booking')
+    def confirm_payment(self, request, queryset):
+        """Admin confirms a customer's payment for selected bookings."""
+        import requests
+        from django.conf import settings
+        
+        for booking in queryset:
+            try:
+                # Get the API URL from settings or use default
+                api_base = getattr(settings, 'API_BASE_URL', 'https://taskify.pythonanywhere.com/api')
+                url = f"{api_base}/admin-confirm-payment/{booking.id}/"
+                resp = requests.post(url)
+                if resp.status_code == 200:
+                    self.message_user(request, f'Payment confirmed for booking #{booking.id}')
+                else:
+                    self.message_user(request, f'Failed to confirm payment for booking #{booking.id}: {resp.text}', level='errors')
+            except Exception as e:
+                self.message_user(request, f'Error confirming payment for booking #{booking.id}: {str(e)}', level='errors')
 
 
 @admin.register(ChatRoom, site=admin_site)
