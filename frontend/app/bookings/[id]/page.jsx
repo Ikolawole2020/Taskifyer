@@ -271,7 +271,7 @@ export default function BookingDetailPage() {
               <p style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', margin: '0 0 6px' }}>
                 Scheduled
               </p>
-              <p style={{ fontSize: 14, color: '#f8fafc', margin: 0 }}>{formattedDate}</p>
+              <p style={{ fontSize: 14, color: '#f8fafc', margin: 0 }>{formattedDate}</p>
             </div>
           </div>
 
@@ -517,7 +517,6 @@ export default function BookingDetailPage() {
                       color: '#f8fafc',
                       fontSize: 13,
                       fontWeight: 600,
-                      cursor: 'pointer',
                     }}
                   >
                     Send
@@ -552,46 +551,6 @@ export default function BookingDetailPage() {
             ← Back to Bookings
           </button>
 
-<<<<<<< HEAD
-        {/* Chat Section */}
-        <div className=\"bg-slate-950/50 border border-white/10 rounded-2xl p-6 mt-8\">
-          <h3 className=\"text-lg font-bold text-white mb-4 flex items-center gap-2\">
-            <span className=\"w-2 h-2 bg-green-500 rounded-full\" />
-            Messages
-          </h3>
-          <BookingChat bookingId={id} />
-        </div>
-
-        {/* Chat Section */}
-        <div className="bg-slate-950/50 border border-white/10 rounded-2xl p-6 mt-8">
-          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-            <span className="w-2 h-2 bg-green-500 rounded-full" />
-            Messages
-          </h3>
-          <BookingChat bookingId={id} />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => router.push('/bookings')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.14)',
-            color: '#cbd5e1',
-            padding: '10px 16px',
-            borderRadius: 10,
-            fontSize: 13,
-            cursor: 'pointer',
-            marginTop: 20
-          }}
-        >
-          ← Back to Bookings
-        </button>
-=======
->>>>>>> main
           {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
             <button
               type="button"
@@ -607,7 +566,7 @@ export default function BookingDetailPage() {
                 borderRadius: 10,
                 fontSize: 13,
                 cursor: 'pointer',
-              }}
+            }}
             >
               Delete Booking
             </button>
@@ -618,91 +577,6 @@ export default function BookingDetailPage() {
   );
 }
 
-<<<<<<< HEAD
-// Booking Chat Component
-function BookingChat({ bookingId }) {
-  const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [isSending, setIsSending] = useState(false);
-
-  useEffect(() => {
-    const fetchMessages = async () => {
-      try {
-        const res = await API.get(`/messages/?booking_id=${bookingId}`);
-        setMessages(res.data || []);
-      } catch (error) {
-        console.log('Messages fetch error', error);
-      }
-    };
-
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 3000);
-    return () => clearInterval(interval);
-  }, [bookingId]);
-
-  return (
-    <div className=\"space-y-3\">
-      <div className=\"space-y-3 max-h-96 overflow-y-auto\" style={{ minHeight: '200px' }}>
-        {messages.length > 0 ? (
-          messages.map((msg, idx) => (
-            <div
-              key={idx}
-              className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={`max-w-xs lg:max-w-md px-4 py-2.5 rounded-2xl ${
-                  msg.type === 'user'
-                    ? 'bg-blue-600 text-white rounded-br-sm'
-                    : 'bg-slate-800 text-white border border-white/10 rounded-bl-sm'
-                }`}
-              >
-                <p className=\"text-sm\">{msg.content}</p>
-                <p className={`text-xs mt-1 ${msg.type === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
-                  {msg.time ? new Date(msg.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                </p>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className=\"text-center text-slate-500 py-8\">
-            <p className=\"text-sm\">No messages yet. Start a conversation!</p>
-          </div>
-        )}
-      </div>
-      <form onSubmit={(e) => {
-        e.preventDefault();
-        if (!newMessage.trim() || isSending) return;
-        setIsSending(true);
-        API.post('/messages/', { content: newMessage, type: 'user', booking_id: bookingId })
-          .then(() => {
-            setNewMessage('');
-            setMessages(prev => [...prev, { content: newMessage, type: 'user', time: new Date() }]);
-          })
-          .finally(() => setIsSending(false));
-      }} className=\"flex gap-2\">
-        <input
-          type=\"text\"
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          placeholder=\"Type a message...\"
-          className=\"flex-1 bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500/50 transition\"
-          disabled={isSending}
-        />
-        <button
-          type=\"submit\"
-          disabled={!newMessage.trim() || isSending}
-          className=\"bg-blue-600 hover:bg-blue-500 text-white font-semibold px-6 py-3 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed\"
-        >
-          {isSending ? 'Sending...' : 'Send'}
-        </button>
-      </form>
-    </div>
-  );
-}
-
-// Provider Location Sharing Component
-=======
->>>>>>> main
 function ProviderLocationSharing({ bookingId }) {
   const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState(null);
