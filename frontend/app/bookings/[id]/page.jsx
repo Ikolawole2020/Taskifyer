@@ -53,7 +53,6 @@ export default function BookingDetailPage() {
     if (!booking || paying) return;
     setPaying(true);
     try {
-      // Initialize to ensure payment record exists, then mark as sent
       await API.post(`/payments/initialize/${booking.id}/`).catch(() => {});
       await API.post(`/payments/confirm-manual/${booking.id}/`);
       showToast('Payment submitted for verification.', 'success');
@@ -328,7 +327,6 @@ export default function BookingDetailPage() {
           </div>
         )}
 
-        {/* Provider Actions */}
         {isProvider && (
           <div style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             {status === 'PENDING' && (
@@ -406,34 +404,29 @@ export default function BookingDetailPage() {
           </div>
         )}
 
-        {/* Provider Location Sharing (when IN_PROGRESS) */}
-        {isProvider && status === 'IN_PROGRESS' && (
-          <ProviderLocationSharing bookingId={id} />
-        )}
+        {isProvider && status === 'IN_PROGRESS' && <ProviderLocationSharing bookingId={id} />}
+        {isCustomer && status === 'IN_PROGRESS' && <CustomerLocationViewing bookingId={id} />}
 
-        {/* Customer Location Viewing (when IN_PROGRESS) */}
-        {isCustomer && status === 'IN_PROGRESS' && (
-          <CustomerLocationViewing bookingId={id} />
-        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <button
+            type="button"
+            onClick={() => router.push('/bookings')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.14)',
+              color: '#cbd5e1',
+              padding: '10px 16px',
+              borderRadius: 10,
+              fontSize: 13,
+              cursor: 'pointer',
+            }}
+          >
+            ← Back to Bookings
+          </button>
 
-        <button
-          type="button"
-          onClick={() => router.push('/bookings')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.14)',
-            color: '#cbd5e1',
-            padding: '10px 16px',
-            borderRadius: 10,
-            fontSize: 13,
-            cursor: 'pointer',
-          }}
-        >
-          ← Back to Bookings
-        </button>
           {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
             <button
               type="button"
@@ -454,18 +447,44 @@ export default function BookingDetailPage() {
               Delete Booking
             </button>
           )}
+        </div>
       </div>
     </div>
   );
 }
 
-// Provider Location Sharing Component
 function ProviderLocationSharing({ bookingId }) {
   const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const watchIdRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const updateLocation = useCallback(
+    async (coords) => {
+      try {
+        await API.post('/provider-location/update/', {
+          booking_id: bookingId,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracy: coords.accuracy,
+          is_sharing: true,
+        });
+        setLocation(coords);
+      } catch (err) {
+        console.error('Failed to update location:', err);
+      }
+    },
+    [bookingId]
+  );
 
   const startSharing = async () => {
     if (!navigator.geolocation) {
@@ -477,7 +496,6 @@ function ProviderLocationSharing({ bookingId }) {
     setError(null);
 
     try {
-      // Get initial location
       const pos = await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
@@ -493,16 +511,14 @@ function ProviderLocationSharing({ bookingId }) {
       };
 
       await updateLocation(coords);
-      setLocation(coords);
       setSharing(true);
 
-      // Watch for location changes
       watchIdRef.current = navigator.geolocation.watchPosition(
-        (pos) => {
+        (nextPos) => {
           updateLocation({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
+            latitude: nextPos.coords.latitude,
+            longitude: nextPos.coords.longitude,
+            accuracy: nextPos.coords.accuracy,
           });
         },
         (err) => {
@@ -522,23 +538,8 @@ function ProviderLocationSharing({ bookingId }) {
     }
   };
 
-  const updateLocation = async (coords) => {
-    try {
-      await API.post('/provider-location/update/', {
-        booking_id: bookingId,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        accuracy: coords.accuracy,
-        is_sharing: true,
-      });
-      setLocation(coords);
-    } catch (err) {
-      console.error('Failed to update location:', err);
-    }
-  };
-
   const stopSharing = async () => {
-    if (watchIdRef.current) {
+    if (watchIdRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
@@ -641,14 +642,13 @@ function ProviderLocationSharing({ bookingId }) {
   );
 }
 
-// Customer Location Viewing Component
 function CustomerLocationViewing({ bookingId }) {
   const [location, setLocation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const intervalRef = useRef(null);
 
-  const fetchLocation = async () => {
+  const fetchLocation = useCallback(async () => {
     try {
       const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);
       if (res.data?.location) {
@@ -664,16 +664,15 @@ function CustomerLocationViewing({ bookingId }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [bookingId]);
 
   useEffect(() => {
     fetchLocation();
-    // Poll every 10 seconds
     intervalRef.current = setInterval(fetchLocation, 10000);
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [bookingId]);
+  }, [fetchLocation]);
 
   if (loading && !location) {
     return (
