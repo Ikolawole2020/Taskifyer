@@ -45,7 +45,7 @@ export default function BookingDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     fetchBooking();
@@ -410,7 +410,7 @@ export default function BookingDetailPage() {
         {isProvider && status === 'IN_PROGRESS' && <ProviderLocationSharing bookingId={id} />}
         {isCustomer && status === 'IN_PROGRESS' && <CustomerLocationViewing bookingId={id} />}
 
-        {/* Chat Section */}{' '}
+        {/* Chat Section */}
         {booking && booking_chat_allowed && (
           <div
             style={{
