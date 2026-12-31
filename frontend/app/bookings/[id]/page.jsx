@@ -419,7 +419,7 @@ export default function BookingDetailPage() {
               borderRadius: 16,
               backgroundColor: 'rgba(15, 23, 42, 0.7)',
             }}
-          }>
+          >
             <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#8b5cf6', fontWeight: 600, marginBottom: 12 }}>
               Chat
             </div>
