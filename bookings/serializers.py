@@ -77,13 +77,14 @@ class BookingSerializer(serializers.ModelSerializer):
             'customer_note',
             'provider_note',
             'chat_room',
+            'chat_room_id',
             'payment_status',
             'booking_chat_allowed',
             'created_at',
             'updated_at',
             'completed_at'
         ]
-        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room', 'payment_status', 'booking_chat_allowed']
+        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room', 'chat_room_id', 'payment_status', 'booking_chat_allowed']
 
 
 class MessageSerializer(serializers.ModelSerializer):
