@@ -271,7 +271,7 @@ export default function BookingDetailPage() {
               <p style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', margin: '0 0 6px' }}>
                 Scheduled
               </p>
-              <p style={{ fontSize: 14, margin: 0 }>{formattedDate}</p>
+              <p>{formattedDate}</p>
             </div>
           </div>
 
