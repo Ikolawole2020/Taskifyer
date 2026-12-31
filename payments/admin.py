@@ -55,15 +55,15 @@ class PaymentAdmin(admin.ModelAdmin):
                     booking.save(update_fields=['status'])
 
                 # Notify provider
-                Notification.objects.create(
+                from users.models import create_notification
+                create_notification(
                     user=booking.provider.user,
                     title='Payment Confirmed 💸',
                     message=f'Your booking for "{booking.title}" is funded. You can now start the job.',
-                    data={'bookingId': booking.id, 'paymentId': payment.id},
                 )
 
                 # Notify customer
-                Notification.objects.create(
+                create_notification(
                     user=booking.customer,
                     title='Payment Confirmed',
                     message=f'Your payment for booking #{booking.id} was confirmed. The provider has been notified.',
@@ -71,7 +71,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
                 confirmed_count += 1
             except Exception as e:
-                self.message_user(request, f'Error confirming payment for booking #{payment.booking_id}: {str(e)}', level='errors')
+                self.message_user(request, f'Error confirming payment for booking #{payment.booking_id}: {str(e)}', level='error')
 
         if confirmed_count:
             self.message_user(request, f'Successfully confirmed {confirmed_count} payment(s).')
