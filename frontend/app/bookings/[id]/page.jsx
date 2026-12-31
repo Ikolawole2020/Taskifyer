@@ -9,7 +9,9 @@ import NavbarV2 from '@/components/NavbarV2';
 const STATUS_STYLES = {
   PENDING: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#fbbf24', border: 'rgba(245, 158, 11, 0.35)' },
   ACCEPTED: { bg: 'rgba(16, 185, 129, 0.16)', fg: '#34d399', border: 'rgba(16, 185, 129, 0.35)' },
+  IN_PROGRESS: { bg: 'rgba(34, 197, 94, 0.16)', fg: '#22c55e', border: 'rgba(34, 197, 94, 0.35)' },
   COMPLETED: { bg: 'rgba(59, 130, 246, 0.16)', fg: '#60a5fa', border: 'rgba(59, 130, 246, 0.35)' },
+  AWAITING_CONFIRMATION: { bg: 'rgba(236, 72, 153, 0.16)', fg: '#ec4899', border: 'rgba(236, 72, 153, 0.35)' },
 };
 
 export default function BookingDetailPage() {
@@ -22,6 +24,7 @@ export default function BookingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [messageInput, setMessageInput] = useState('');
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ show: true, message, type });
@@ -43,7 +46,7 @@ export default function BookingDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     fetchBooking();
@@ -53,7 +56,6 @@ export default function BookingDetailPage() {
     if (!booking || paying) return;
     setPaying(true);
     try {
-      // Initialize to ensure payment record exists, then mark as sent
       await API.post(`/payments/initialize/${booking.id}/`).catch(() => {});
       await API.post(`/payments/confirm-manual/${booking.id}/`);
       showToast('Payment submitted for verification.', 'success');
@@ -154,9 +156,12 @@ export default function BookingDetailPage() {
     );
   }
 
-  const isCustomer = Boolean(user && booking.customer_id === user.id);
-  const isProvider = Boolean(user && user.role === 'PROVIDER' && booking.provider?.user?.id === user.id);
+  const customerId = booking.customer?.id || booking.customer_id || booking.customer;
+  const providerUserId = booking.provider?.user?.id || booking.provider?.user || booking.provider?.id || booking.provider;
+  const isCustomer = Boolean(user && String(customerId) === String(user.id));
+  const isProvider = Boolean(user && (user.role === 'PROVIDER' || user.is_provider) && String(providerUserId) === String(user.id));
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
+  const booking_chat_allowed = booking?.booking_chat_allowed ?? (booking?.customer_is_paid || booking?.provider_is_paid || false);
   const statusInfo = STATUS_STYLES[status] || {
     bg: 'rgba(148, 163, 184, 0.16)',
     fg: '#cbd5e1',
@@ -328,7 +333,6 @@ export default function BookingDetailPage() {
           </div>
         )}
 
-        {/* Provider Actions */}
         {isProvider && (
           <div style={{ marginBottom: 18, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             {status === 'PENDING' && (
@@ -406,16 +410,149 @@ export default function BookingDetailPage() {
           </div>
         )}
 
-        {/* Provider Location Sharing (when IN_PROGRESS) */}
-        {isProvider && status === 'IN_PROGRESS' && (
-          <ProviderLocationSharing bookingId={id} />
+        {isProvider && status === 'IN_PROGRESS' && <ProviderLocationSharing bookingId={id} />}
+        {isCustomer && status === 'IN_PROGRESS' && <CustomerLocationViewing bookingId={id} />}
+
+        {/* Chat Section */}
+        {booking && (
+          <div
+            style={{
+              marginTop: 24,
+              padding: 20,
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: 16,
+              backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            }}
+          >
+            <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#8b5cf6', fontWeight: 600, marginBottom: 12 }}>
+              Chat
+            </div>
+            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
+              {booking_chat_allowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
+            </div>
+            {booking_chat_allowed ? (
+              <>
+                <div
+                  style={{
+                    height: 200,
+                    overflowY: 'auto',
+                    marginBottom: 12,
+                    paddingRight: 8,
+                  }}
+                >
+                  {booking.messages?.map((msg, i) => {
+                    const isMe = String(msg.sender_id || msg.sender) === String(user?.id);
+                    const side = isMe ? 'right' : 'left';
+                    const bg = isMe ? '#8b5cf6' : '#3b82f6';
+                    const fg = isMe ? '#ffffff' : '#f8fafc';
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
+                          marginBottom: 8,
+                        }}
+                      >
+                        <div
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '12px 12px 4px 12px',
+                            backgroundColor: bg,
+                            color: fg,
+                            fontSize: 13,
+                            lineHeight: 1.4,
+                            maxWidth: '80%',
+                          }}
+                        >
+                          {msg.content}
+                        </div>
+                      </div>
+                    );
+                  }) || (
+                    <div
+                      style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
+                    >
+                      No messages yet. Start the conversation!
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <input
+                    type="text"
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                      color: '#f8fafc',
+                      fontSize: 13,
+                    }}
+                    placeholder="Type a message..."
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                  />
+                  <button
+                    onClick={async () => {
+                      if (!messageInput.trim()) return;
+                      try {
+                        await API.post('messages/', {
+                          booking: booking.id,
+                          content: messageInput,
+                          sender: user?.id,
+                          receiver: isCustomer ? (booking.provider?.user?.id || booking.provider?.id) : booking.customer?.id,
+                        });
+                        setMessageInput('');
+                        fetchBooking();
+                      } catch (err) {
+                        showToast('Failed to send message', 'error');
+                      }
+                    }}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '12px',
+                      border: '1px solid #8b5cf6',
+                      backgroundColor: '#8b5cf6',
+                      color: '#f8fafc',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Send
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '20px 0', color: '#94a3b8', fontSize: 13 }}>
+                🔒 Chat is locked until payment is confirmed.
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Customer Location Viewing (when IN_PROGRESS) */}
-        {isCustomer && status === 'IN_PROGRESS' && (
-          <CustomerLocationViewing bookingId={id} />
-        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <button
+            type="button"
+            onClick={() => router.push('/bookings')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.14)',
+              color: '#cbd5e1',
+              padding: '10px 16px',
+              borderRadius: 10,
+              fontSize: 13,
+              cursor: 'pointer',
+            }}
+          >
+            ← Back to Bookings
+          </button>
 
+<<<<<<< HEAD
         {/* Chat Section */}
         <div className=\"bg-slate-950/50 border border-white/10 rounded-2xl p-6 mt-8\">
           <h3 className=\"text-lg font-bold text-white mb-4 flex items-center gap-2\">
@@ -453,6 +590,8 @@ export default function BookingDetailPage() {
         >
           ← Back to Bookings
         </button>
+=======
+>>>>>>> main
           {isCustomer && !['COMPLETED', 'CANCELLED'].includes(status) && (
             <button
               type="button"
@@ -473,11 +612,13 @@ export default function BookingDetailPage() {
               Delete Booking
             </button>
           )}
+        </div>
       </div>
     </div>
   );
 }
 
+<<<<<<< HEAD
 // Booking Chat Component
 function BookingChat({ bookingId }) {
   const [messages, setMessages] = useState([]);
@@ -560,12 +701,40 @@ function BookingChat({ bookingId }) {
 }
 
 // Provider Location Sharing Component
+=======
+>>>>>>> main
 function ProviderLocationSharing({ bookingId }) {
   const [sharing, setSharing] = useState(false);
   const [location, setLocation] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const watchIdRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const updateLocation = useCallback(
+    async (coords) => {
+      try {
+        await API.post('/provider-location/update/', {
+          booking_id: bookingId,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracy: coords.accuracy,
+          is_sharing: true,
+        });
+        setLocation(coords);
+      } catch (err) {
+        console.error('Failed to update location:', err);
+      }
+    },
+    [bookingId]
+  );
 
   const startSharing = async () => {
     if (!navigator.geolocation) {
@@ -577,7 +746,6 @@ function ProviderLocationSharing({ bookingId }) {
     setError(null);
 
     try {
-      // Get initial location
       const pos = await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
@@ -593,16 +761,14 @@ function ProviderLocationSharing({ bookingId }) {
       };
 
       await updateLocation(coords);
-      setLocation(coords);
       setSharing(true);
 
-      // Watch for location changes
       watchIdRef.current = navigator.geolocation.watchPosition(
-        (pos) => {
+        (nextPos) => {
           updateLocation({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
+            latitude: nextPos.coords.latitude,
+            longitude: nextPos.coords.longitude,
+            accuracy: nextPos.coords.accuracy,
           });
         },
         (err) => {
@@ -622,23 +788,8 @@ function ProviderLocationSharing({ bookingId }) {
     }
   };
 
-  const updateLocation = async (coords) => {
-    try {
-      await API.post('/provider-location/update/', {
-        booking_id: bookingId,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        accuracy: coords.accuracy,
-        is_sharing: true,
-      });
-      setLocation(coords);
-    } catch (err) {
-      console.error('Failed to update location:', err);
-    }
-  };
-
   const stopSharing = async () => {
-    if (watchIdRef.current) {
+    if (watchIdRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
@@ -741,14 +892,13 @@ function ProviderLocationSharing({ bookingId }) {
   );
 }
 
-// Customer Location Viewing Component
 function CustomerLocationViewing({ bookingId }) {
   const [location, setLocation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const intervalRef = useRef(null);
 
-  const fetchLocation = async () => {
+  const fetchLocation = useCallback(async () => {
     try {
       const res = await API.get(`/provider-location/current/?booking_id=${bookingId}`);
       if (res.data?.location) {
@@ -764,16 +914,15 @@ function CustomerLocationViewing({ bookingId }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [bookingId]);
 
   useEffect(() => {
     fetchLocation();
-    // Poll every 10 seconds
     intervalRef.current = setInterval(fetchLocation, 10000);
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [bookingId]);
+  }, [fetchLocation]);
 
   if (loading && !location) {
     return (
