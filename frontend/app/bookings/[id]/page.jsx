@@ -498,10 +498,9 @@ export default function BookingDetailPage() {
                       if (!messageInput.trim()) return;
                       try {
                         await API.post('messages/', {
-                          booking: booking.id,
+                          room: booking.id,
                           content: messageInput,
                           sender: user?.id,
-                          receiver: isCustomer ? (booking.provider?.user?.id || booking.provider?.id) : booking.customer?.id,
                         });
                         setMessageInput('');
                         fetchBooking();
