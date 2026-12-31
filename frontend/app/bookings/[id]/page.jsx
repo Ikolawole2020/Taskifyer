@@ -9,7 +9,9 @@ import NavbarV2 from '@/components/NavbarV2';
 const STATUS_STYLES = {
   PENDING: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#fbbf24', border: 'rgba(245, 158, 11, 0.35)' },
   ACCEPTED: { bg: 'rgba(16, 185, 129, 0.16)', fg: '#34d399', border: 'rgba(16, 185, 129, 0.35)' },
+  IN_PROGRESS: { bg: 'rgba(34, 197, 94, 0.16)', fg: '#22c55e', border: 'rgba(34, 197, 94, 0.35)' },
   COMPLETED: { bg: 'rgba(59, 130, 246, 0.16)', fg: '#60a5fa', border: 'rgba(59, 130, 246, 0.35)' },
+  AWAITING_CONFIRMATION: { bg: 'rgba(236, 72, 153, 0.16)', fg: '#ec4899', border: 'rgba(236, 72, 153, 0.35)' },
 };
 
 export default function BookingDetailPage() {
@@ -406,6 +408,114 @@ export default function BookingDetailPage() {
 
         {isProvider && status === 'IN_PROGRESS' && <ProviderLocationSharing bookingId={id} />}
         {isCustomer && status === 'IN_PROGRESS' && <CustomerLocationViewing bookingId={id} />}
+
+        {/* Chat Section */}{' '}
+        {booking && (
+          <div
+            style={{
+              marginTop: 24,
+              padding: 20,
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: 16,
+              backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            }}
+          }>
+            <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#8b5cf6', fontWeight: 600, marginBottom: 12 }}>
+              Chat
+            </div>
+            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
+              Messages unlocked — payment confirmed
+            </div>
+            <div
+              style={{
+                height: 200,
+                overflowY: 'auto',
+                marginBottom: 12,
+                paddingRight: 8,
+              }}
+            >
+              {booking.messages?.map((msg, i) => {
+                const isMe = msg.sender_id === user?.id;
+                const side = isMe ? 'right' : 'left';
+                const bg = isMe ? '#8b5cf6' : '#3b82f6';
+                const fg = isMe ? '#ffffff' : '#f8fafc';
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      display: 'flex',
+                      justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
+                      marginBottom: 8,
+                      maxWidth: '80%',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '12px 12px 4px 12px',
+                        backgroundColor: bg,
+                        color: fg,
+                        fontSize: 13,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {msg.content}
+                    </div>
+                  </div>
+                );
+              }) || (
+                <div
+                  style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
+                >
+                  No messages yet. Payment confirmed — start the conversation!
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <input
+                type="text"
+                style={{
+                  flex: 1,
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                  color: '#f8fafc',
+                  fontSize: 13,
+                }}
+                placeholder="Type a message..."
+                onChange={(e) => setMessage(e.target.value)}
+              />
+              <button
+                onClick={async () => {
+                  if (!message.trim()) return;
+                  await API.post('messages/', {
+                    booking: booking.id,
+                    content: message,
+                    sender: user?.id,
+                    receiver:
+                      booking.customer_id !== user?.id
+                        ? booking.provider.user.id
+                        : booking.customer_id,
+                  });
+                  setMessage('');
+                  fetchBooking();
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid #8b5cf6',
+                  backgroundColor: '#8b5cf6',
+                  color: '#f8fafc',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                Send
+              </button>
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           <button
