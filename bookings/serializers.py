@@ -31,6 +31,7 @@ class BookingSerializer(serializers.ModelSerializer):
 
     payment_status = serializers.SerializerMethodField()
     booking_chat_allowed = serializers.SerializerMethodField()
+    can_chat = serializers.SerializerMethodField()
     chat_room_id = serializers.SerializerMethodField()
 
     def get_chat_room_id(self, obj):
@@ -44,6 +45,9 @@ class BookingSerializer(serializers.ModelSerializer):
     def get_booking_chat_allowed(self, obj):
         from bookings.models import booking_chat_allowed
         return booking_chat_allowed(obj.id)
+
+    def get_can_chat(self, obj):
+        return self.get_booking_chat_allowed(obj)
 
     def validate(self, attrs):
         provider = attrs.get('provider')
@@ -80,6 +84,7 @@ class BookingSerializer(serializers.ModelSerializer):
             'chat_room_id',
             'payment_status',
             'booking_chat_allowed',
+            'can_chat',
             'created_at',
             'updated_at',
             'completed_at'
@@ -101,6 +106,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
     booking_title = serializers.ReadOnlyField(source='booking.title')
     payment_status = serializers.SerializerMethodField()
     booking_chat_allowed = serializers.SerializerMethodField()
+    can_chat = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatRoom
@@ -110,6 +116,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             'booking_title',
             'payment_status',
             'booking_chat_allowed',
+            'can_chat',
             'created_at',
             'messages',
         ]
@@ -129,3 +136,6 @@ class ChatRoomSerializer(serializers.ModelSerializer):
     def get_booking_chat_allowed(self, obj):
         from bookings.models import booking_chat_allowed
         return booking_chat_allowed(obj.booking_id)
+
+    def get_can_chat(self, obj):
+        return self.get_booking_chat_allowed(obj)
