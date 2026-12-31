@@ -30,14 +30,15 @@ class BookingSerializer(serializers.ModelSerializer):
     )
 
     payment_status = serializers.SerializerMethodField()
-    can_chat = serializers.SerializerMethodField()
+    booking_chat_allowed = serializers.SerializerMethodField()
 
     def get_payment_status(self, obj):
         payment = getattr(obj, 'payment', None)
         return payment.status if payment else 'UNPAID'
 
-    def get_can_chat(self, obj):
-        return booking_is_paid(obj.id)
+    def get_booking_chat_allowed(self, obj):
+        from bookings.models import booking_chat_allowed
+        return booking_chat_allowed(obj.id)
 
     def validate(self, attrs):
         provider = attrs.get('provider')
@@ -72,12 +73,12 @@ class BookingSerializer(serializers.ModelSerializer):
             'provider_note',
             'chat_room',
             'payment_status',
-            'can_chat',
+            'booking_chat_allowed',
             'created_at',
             'updated_at',
             'completed_at'
         ]
-        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room', 'payment_status', 'can_chat']
+        read_only_fields = ['customer', 'status', 'completed_at', 'chat_room', 'payment_status', 'booking_chat_allowed']
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -93,7 +94,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
     messages = serializers.SerializerMethodField()
     booking_title = serializers.ReadOnlyField(source='booking.title')
     payment_status = serializers.SerializerMethodField()
-    can_chat = serializers.SerializerMethodField()
+    booking_chat_allowed = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatRoom
@@ -102,7 +103,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             'booking',
             'booking_title',
             'payment_status',
-            'can_chat',
+            'booking_chat_allowed',
             'created_at',
             'messages',
         ]
@@ -119,5 +120,6 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         payment = getattr(obj.booking, 'payment', None)
         return payment.status if payment else 'UNPAID'
 
-    def get_can_chat(self, obj):
-        return booking_is_paid(obj.booking_id)
+    def get_booking_chat_allowed(self, obj):
+        from bookings.models import booking_chat_allowed
+        return booking_chat_allowed(obj.booking_id)

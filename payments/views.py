@@ -229,7 +229,7 @@ def confirm_completion(request, booking_id):
     if booking.customer != request.user:
         return Response({'error': 'Only the customer can confirm completion.'},
                         status=status.HTTP_403_FORBIDDEN)
-    if booking.status != Booking.Status.AWAITING_CONFIRMATION:
+    if booking.status not in [Booking.Status.AWAITING_CONFIRMATION, Booking.Status.COMPLETED]:
         return Response(
             {'error': f'Cannot confirm a booking that is {booking.status.lower()}.'},
             status=status.HTTP_400_BAD_REQUEST,
