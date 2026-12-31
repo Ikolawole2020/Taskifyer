@@ -2,9 +2,11 @@ from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Sum
 from django.conf import settings
+from django.utils import timezone
 from config.admin_site import admin_site
 from .models import Payment, Payout, PlatformPaymentDetails
-import requests
+from bookings.models import Booking
+from users.models import Notification
 
 PAY_COLORS = {
     "PENDING": "#d97706",
@@ -32,17 +34,47 @@ class PaymentAdmin(admin.ModelAdmin):
     @admin.action(description='Confirm payment for booking')
     def confirm_payment(self, request, queryset):
         """Admin confirms a customer's payment for selected bookings."""
+        confirmed_count = 0
         for payment in queryset:
+            if payment.status != Payment.Status.PENDING_ADMIN:
+                self.message_user(request, f'Payment #{payment.reference} is not pending admin confirmation (status: {payment.status}). Skipped.', level='warning')
+                continue
+            
             try:
-                api_base = getattr(settings, 'API_BASE_URL', 'https://taskify.pythonanywhere.com/api')
-                url = f"{api_base}/admin-confirm-payment/{payment.booking_id}/"
-                resp = requests.post(url)
-                if resp.status_code == 200:
-                    self.message_user(request, f'Payment confirmed for booking #{payment.booking_id}')
-                else:
-                    self.message_user(request, f'Failed to confirm payment for booking #{payment.booking_id}: {resp.text}', level='errors')
+                # Direct logic instead of HTTP call to avoid deadlock
+                payment.status = Payment.Status.CONFIRMED
+                payment.is_confirmed = True
+                payment.confirmed_by = request.user
+                payment.confirmed_at = timezone.now()
+                payment.save(update_fields=['status', 'is_confirmed', 'confirmed_by', 'confirmed_at'])
+
+                # Advance booking status if needed
+                booking = payment.booking
+                if booking.status == Booking.Status.PENDING:
+                    booking.status = Booking.Status.ACCEPTED
+                    booking.save(update_fields=['status'])
+
+                # Notify provider
+                Notification.objects.create(
+                    user=booking.provider.user,
+                    title='Payment Confirmed 💸',
+                    message=f'Your booking for "{booking.title}" is funded. You can now start the job.',
+                    data={'bookingId': booking.id, 'paymentId': payment.id},
+                )
+
+                # Notify customer
+                Notification.objects.create(
+                    user=booking.customer,
+                    title='Payment Confirmed',
+                    message=f'Your payment for booking #{booking.id} was confirmed. The provider has been notified.',
+                )
+
+                confirmed_count += 1
             except Exception as e:
                 self.message_user(request, f'Error confirming payment for booking #{payment.booking_id}: {str(e)}', level='errors')
+
+        if confirmed_count:
+            self.message_user(request, f'Successfully confirmed {confirmed_count} payment(s).')
 
 
 @admin.register(Payout, site=admin_site)
