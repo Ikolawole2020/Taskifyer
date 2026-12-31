@@ -111,13 +111,11 @@ class BookingViewSet(viewsets.ModelViewSet):
             return Response({"error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
         if booking.status not in [Booking.Status.ACCEPTED, Booking.Status.IN_PROGRESS]:
             return Response(
-                {"error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot cancel a booking that is {booking.status.lower()}.".format(booking=booking)},
-                status=status.HTTP_400_BAD_REQUEST,
+                {"error": f"Cannot complete a booking that is {booking.status.lower()}.".format(booking=booking), "error": f"Cannot cancel a booking that is {booking.status.lower()}.".format(booking=booking)},                status=status.HTTP_400_BAD_REQUEST,
             )
-        booking.status = Booking.Status.AWAITING_CONFIRMATION
+        booking.status = Booking.Status.COMPLETED
         booking.completed_at = timezone.now()
-        booking.provider_confirmed_at = timezone.now()
-        booking.save(update_fields=['status', 'completed_at', 'provider_confirmed_at'])
+        booking.save(update_fields=['status', 'completed_at'])
         
         # Stop provider location sharing when job is marked complete
         ProviderLocation.objects.filter(booking=booking).update(is_sharing=False)
