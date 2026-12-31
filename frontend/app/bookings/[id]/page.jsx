@@ -158,8 +158,6 @@ export default function BookingDetailPage() {
   const isCustomer = Boolean(user && booking.customer_id === user.id);
   const isProvider = Boolean(user && user.role === 'PROVIDER' && booking.provider?.user?.id === user.id);
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
-  const isCustomer = Boolean(user && booking.customer_id === user.id);
-  const isProvider = Boolean(user && user.role === 'PROVIDER' && booking.provider?.user?.id === user.id);
   const booking_chat_allowed = booking?.booking_chat_allowed ?? (booking?.customer_is_paid || booking?.provider_is_paid || false);
   const statusInfo = STATUS_STYLES[status] || {
     bg: 'rgba(148, 163, 184, 0.16)',
