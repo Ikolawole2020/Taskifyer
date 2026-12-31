@@ -498,7 +498,7 @@ export default function BookingDetailPage() {
                       if (!messageInput.trim()) return;
                       try {
                         await API.post('messages/', {
-                          room: booking.id,
+                          room: booking.chat_room_id,
                           content: messageInput,
                           sender: user?.id,
                         });
