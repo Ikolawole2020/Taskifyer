@@ -33,9 +33,9 @@ export default function BookingDetailPage() {
     }, 4000);
   }, []);
 
-  const fetchBooking = useCallback(async () => {
+  const fetchBooking = useCallback(async (showLoading = true) => {
     if (!id) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     try {
       const res = await API.get(`/bookings/${id}/`);
       setBooking(res?.data || null);
@@ -44,9 +44,9 @@ export default function BookingDetailPage() {
       setBooking(null);
       showToast('Failed to load booking details.', 'error');
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, id]);
 
   useEffect(() => {
     fetchBooking();
@@ -501,12 +501,14 @@ export default function BookingDetailPage() {
                           room: booking.chat_room_id,
                           content: messageInput,
                           sender: user?.id,
+                        })
+                        .then(() => {
+                          setMessageInput('');
+                          fetchBooking(false); // Background refresh
+                        })
+                        .catch((err) => {
+                          showToast('Failed to send message', 'error');
                         });
-                        setMessageInput('');
-                        fetchBooking();
-                      } catch (err) {
-                        showToast('Failed to send message', 'error');
-                      }
                     }}
                     style={{
                       padding: '8px 16px',
