@@ -263,8 +263,9 @@ export default function NewServicePage() {
                       value={formData.price}
                       onChange={handleChange}
                       required
-                      min="1"
-                      step="1"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
                       placeholder="8500"
                       className="w-full bg-slate-950/80 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
                     />
