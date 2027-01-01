@@ -10,7 +10,7 @@ export default function Footer() {
           <div>
             <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
               <img src="/logo.png" alt="Booknfix logo" className="w-8 h-8 rounded-lg object-cover" />
-              Task<span className="text-orange-500">ify</span>er
+              Book<span className="text-orange-500">nfix</span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed">
               Your trusted marketplace for local services. Book verified providers, chat securely, pay with confidence.

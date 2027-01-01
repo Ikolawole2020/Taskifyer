@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 
 const faqs = [
   {
@@ -166,7 +165,6 @@ export default function FAQPage() {
           <p>Still have questions? <Link href="/bookings" className="text-blue-400 hover:underline">Contact support</Link> or check your bookings for in-app chat.</p>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }
