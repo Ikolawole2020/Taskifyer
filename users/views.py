@@ -21,6 +21,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
 )
+from core.emails import notify_admin_provider_verification_submitted
 
 
 class ProviderProfileViewSet(viewsets.ReadOnlyModelViewSet):
@@ -428,6 +429,15 @@ class VerificationRequestView(APIView):
             title="Verification Submitted",
             message="Your identity document was received and is under review. We'll notify you once it's approved."
         )
+
+        # Admin email notification
+        try:
+            notify_admin_provider_verification_submitted(
+                user.get_full_name() or user.username,
+                user.email
+            )
+        except Exception:
+            pass
 
         return Response({
             "message": "Verification request submitted successfully.",

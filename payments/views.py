@@ -16,6 +16,13 @@ from rest_framework.exceptions import PermissionDenied
 from .serializers import PaymentSerializer, PaymentDetailSerializer
 from .models import Payment, Payout, PlatformPaymentDetails
 from .services import get_or_create_payment, mark_payment_paid, release_for_booking
+from core.emails import (
+    notify_admin_payment_confirmed,
+    notify_admin_payout_requested,
+    notify_admin_dispute_opened,
+    notify_customer_payment_confirmed,
+    notify_provider_payout_sent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -569,6 +576,16 @@ def admin_confirm_payment(request, booking_id):
         booking.status = Booking.Status.ACCEPTED
         booking.save(update_fields=['status'])
 
+    # Send push + email notifications (fire-and-forget)
+    try:
+        from core.push import send_push_to_user
+        send_push_to_user(booking.customer, "Payment Confirmed", f"Your payment for booking #{booking.id} was confirmed. You can now chat with the provider.", {"type": "booking", "bookingId": booking.id})
+        send_push_to_user(booking.provider.user, "Payment Received", f"Customer payment confirmed for booking #{booking.id}. You can now start the job.", {"type": "booking", "bookingId": booking.id})
+        notify_admin_payment_confirmed(booking.id, booking.customer.get_full_name() or booking.customer.username, booking.provider.user.get_full_name() or booking.provider.user.username, str(payment.amount))
+        notify_customer_payment_confirmed(booking.id, booking.customer.email, booking.customer.get_full_name() or booking.customer.username, booking.provider.user.get_full_name() or booking.provider.user.username)
+    except Exception:
+        pass  # Never break the request over notifications
+
     return Response({'message': 'Payment confirmed.', 'payment_status': 'PAID'})
 
 
@@ -592,11 +609,18 @@ def admin_mark_disbursed(request, booking_id):
     payout.released_at = timezone.now()
     payout.save(update_fields=['status', 'released_at'])
 
-    # Notify provider
+    # Notify provider (in-app + push + email)
     Notification.objects.create(
         user=payout.provider.user,
         title='Payout Sent',
         message=f'Admin has transferred your earnings for booking #{booking.id} to your bank account.'
     )
+    try:
+        from core.push import send_push_to_user
+        send_push_to_user(payout.provider.user, "Payout Sent", f"Your earnings for booking #{booking.id} ({payout.amount}) have been transferred to your bank account.", {"type": "booking", "bookingId": booking.id})
+        notify_provider_payout_sent(booking.id, payout.provider.user.email, payout.provider.user.get_full_name() or payout.provider.user.username, str(payout.amount))
+        notify_admin_payout_requested(booking.id, payout.provider.user.get_full_name() or payout.provider.user.username, payout.provider.user.email, str(payout.amount))
+    except Exception:
+        pass  # Never break the request over notifications
 
     return Response({'message': 'Marked as disbursed.'})

@@ -10,6 +10,7 @@ from payments.services import get_or_create_payment
 from .serializers import BookingSerializer, ChatRoomSerializer, MessageSerializer
 from users.models import Notification
 from core.push import send_push_to_user
+from core.emails import notify_admin_dispute_opened
 
 
 class BookingViewSet(viewsets.ModelViewSet):
@@ -187,6 +188,16 @@ class BookingViewSet(viewsets.ModelViewSet):
             message=f"A dispute was opened on booking #{booking.id}" + (f". Reason: {reason}" if reason else ".")
         )
         send_push_to_user(other_user, "Booking Disputed", f"A dispute was opened on booking #{booking.id}.", {"bookingId": booking.id})
+        # Admin email notification
+        try:
+            notify_admin_dispute_opened(
+                booking.id,
+                booking.customer.get_full_name() or booking.customer.username,
+                booking.provider.user.get_full_name() or booking.provider.user.username,
+                reason or "No reason provided"
+            )
+        except Exception:
+            pass
         return Response({"message": "Dispute opened. Our team will review it.", "status": booking.status})
 
     @action(detail=True, methods=['get'])
