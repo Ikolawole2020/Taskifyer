@@ -63,7 +63,7 @@ export default function ChatBox({ roomId }) {
       <div className="flex items-center gap-3 p-3 mb-3 rounded-lg bg-amber-900/30 border border-amber-700/50 text-amber-300 text-xs">
         <span className="text-lg flex-shrink-0">⚠️</span>
         <div className="text-sm leading-relaxed">
-          <strong>Stay safe on Taskifyer</strong> — Never pay or communicate outside the platform.
+          <strong>Stay safe on Booknfix</strong> — Never pay or communicate outside the platform.
           <br />
           We don't support off-platform transactions. If someone asks you to pay directly,
           <strong>report them immediately</strong>.

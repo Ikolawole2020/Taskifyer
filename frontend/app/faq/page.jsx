@@ -14,8 +14,8 @@ const faqs = [
         a: 'Click "Get Started" on the homepage or go to /register. Choose whether you\'re a Customer (looking for services) or Provider (offering services). Verify your email to activate your account.',
       },
       {
-        q: 'What is Taskifyer?',
-        a: 'Taskifyer is a marketplace connecting customers with verified service providers for home services, repairs, cleaning, tutoring, and more. Book, chat, and pay securely in one place.',
+        q: 'What is Booknfix?',
+        a: 'Booknfix is a marketplace connecting customers with verified service providers for home services, repairs, cleaning, tutoring, and more. Book, chat, and pay securely in one place.',
       },
       {
         q: 'How do I verify my email?',
@@ -73,7 +73,7 @@ const faqs = [
     category: 'Safety & Trust',
     items: [
       {
-        q: 'Is it safe to pay on Taskifyer?',
+        q: 'Is it safe to pay on Booknfix?',
         a: 'Yes. Payments are held by the platform until you confirm the job is done. Never pay a provider directly outside the platform — we cannot protect off-platform transactions.',
       },
       {
@@ -86,7 +86,7 @@ const faqs = [
       },
       {
         q: 'What is the caution banner in chat?',
-        a: 'The ⚠️ banner reminds you to keep all payments and communication on Taskifyer. Off-platform deals void your protection and are against our Terms.',
+        a: 'The ⚠️ banner reminds you to keep all payments and communication on Booknfix. Off-platform deals void your protection and are against our Terms.',
       },
     ],
   },
@@ -122,7 +122,7 @@ export default function FAQPage() {
       <main className="pt-24 pb-16 px-4 max-w-4xl mx-auto">
         <div className="mb-12 text-center">
           <h1 className="text-4xl font-bold text-white mb-4">Frequently Asked Questions</h1>
-          <p className="text-slate-400 text-lg">Everything you need to know about Taskifyer</p>
+          <p className="text-slate-400 text-lg">Everything you need to know about Booknfix</p>
         </div>
 
         <div className="space-y-6">

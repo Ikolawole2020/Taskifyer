@@ -473,7 +473,7 @@ export default function BookingDetailPage() {
             >
               <span style={{ fontSize: 16 }}>⚠️</span>
               <div style={{ flex: 1, lineHeight: 1.5 }}>
-                <strong>Stay safe on Taskifyer</strong> — Never pay or communicate outside the platform.
+                <strong>Stay safe on Booknfix</strong> — Never pay or communicate outside the platform.
                 <br />
                 We don't support off-platform transactions. If someone asks you to pay directly,
                 <strong>report them immediately</strong>.

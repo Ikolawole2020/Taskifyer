@@ -9,7 +9,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
             <div className="flex items-center gap-2 text-xl font-bold text-white mb-4">
-              <img src="/logo.png" alt="Taskifyer logo" className="w-8 h-8 rounded-lg object-cover" />
+              <img src="/logo.png" alt="Booknfix logo" className="w-8 h-8 rounded-lg object-cover" />
               Task<span className="text-orange-500">ify</span>er
             </div>
             <p className="text-slate-400 text-sm leading-relaxed">
@@ -43,7 +43,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
-          <p>&copy; {new Date().getFullYear()} Taskifyer. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Booknfix. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">𝕏</a>
             <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">📘</a>

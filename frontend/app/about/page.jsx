@@ -11,7 +11,7 @@ export default function AboutPage() {
         {/* Hero Section */}
         <section className="text-center mb-20">
           <h1 className="text-5xl md:text-6xl font-bold text-white mb-6">
-            About <span className="text-orange-500">Taskifyer</span>
+            About <span className="text-orange-500">Booknfix</span>
           </h1>
           <p className="text-xl text-slate-300 max-w-2xl mx-auto leading-relaxed">
             The trusted marketplace connecting customers with verified local service providers.
@@ -26,7 +26,7 @@ export default function AboutPage() {
           </h2>
           <div className="bg-slate-900/50 border border-white/10 rounded-2xl p-8">
             <p className="text-slate-300 text-lg leading-relaxed mb-4">
-              Finding reliable local services shouldn't be a gamble. Taskifyer was built to solve the
+              Finding reliable local services shouldn't be a gamble. Booknfix was built to solve the
               frustration of unreliable providers, unclear pricing, and payment disputes.
             </p>
             <p className="text-slate-300 text-lg leading-relaxed">
@@ -83,7 +83,7 @@ export default function AboutPage() {
               {
                 icon: '💰',
                 title: 'Secure Payments',
-                desc: 'Your money is held by Taskifyer until you confirm the job is complete. No upfront risk.',
+                desc: 'Your money is held by Booknfix until you confirm the job is complete. No upfront risk.',
               },
               {
                 icon: '💬',
@@ -98,7 +98,7 @@ export default function AboutPage() {
               {
                 icon: '⚠️',
                 title: 'Off-Platform Warning',
-                desc: 'Persistent caution banner reminds you: never pay or chat outside Taskifyer.',
+                desc: 'Persistent caution banner reminds you: never pay or chat outside Booknfix.',
               },
               {
                 icon: '📞',
@@ -124,7 +124,7 @@ export default function AboutPage() {
           </h2>
           <div className="bg-slate-900/50 border border-white/10 rounded-2xl p-8">
             <p className="text-slate-300 text-lg leading-relaxed mb-4">
-              Taskifyer helps you grow your business without the hassle of chasing payments or marketing.
+              Booknfix helps you grow your business without the hassle of chasing payments or marketing.
             </p>
             <ul className="space-y-3 text-slate-300">
               <li className="flex items-center gap-3"><span className="text-orange-500">▸</span> Create service listings with your prices and availability</li>
@@ -161,7 +161,7 @@ export default function AboutPage() {
         <section className="text-center">
           <h2 className="text-3xl font-bold text-white mb-4">Ready to Get Started?</h2>
           <p className="text-slate-400 mb-8 max-w-lg mx-auto">
-            Whether you need a service or want to offer one, Taskifyer makes it simple, safe, and reliable.
+            Whether you need a service or want to offer one, Booknfix makes it simple, safe, and reliable.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/register" className="bg-orange-500 hover:bg-orange-400 text-white px-8 py-4 rounded-xl font-bold text-lg transition">
