@@ -290,8 +290,8 @@ export default function EditServicePage() {
                         value={formData.price}
                         onChange={handleChange}
                         required
-                        min="100"
-                        step="500"
+                        min="1"
+                        step="1"
                         className="w-full bg-slate-950/80 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
                       />
                     </div>
