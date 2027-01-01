@@ -108,6 +108,16 @@ const BookingsPageContent = () => {
   const searchParams = useSearchParams();
   const { user } = useAuth();
 
+  const CANCEL_REASONS = [
+    'Schedule conflict',
+    'Provider unresponsive',
+    'Found another provider',
+    'Budget concerns',
+    'Service no longer needed',
+    'Location issue',
+    'Other',
+  ];
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -119,6 +129,40 @@ const BookingsPageContent = () => {
   const [platformAccount, setPlatformAccount] = useState(null);
   const [paymentReference, setPaymentReference] = useState('');
   const [handledPromptKey, setHandledPromptKey] = useState('');
+
+  // Cancel reason modal state
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
+  const [selectedCancelReason, setSelectedCancelReason] = useState('');
+  const [customCancelReason, setCustomCancelReason] = useState('');
+
+  const openCancelModal = (bookingId) => {
+    setCancellingBookingId(bookingId);
+    setSelectedCancelReason('');
+    setCustomCancelReason('');
+    setShowCancelModal(true);
+  };
+
+  const closeCancelModal = () => {
+    setShowCancelModal(false);
+    setCancellingBookingId(null);
+    setSelectedCancelReason('');
+    setCustomCancelReason('');
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!cancellingBookingId) return;
+    if (!selectedCancelReason || (selectedCancelReason === 'Other' && !customCancelReason.trim())) return;
+    const reason = selectedCancelReason === 'Other' ? customCancelReason : selectedCancelReason;
+    try {
+      await API.post(`bookings/${cancellingBookingId}/cancel/`, { reason });
+      await loadBookings();
+      showToast('Booking cancelled successfully!', 'success');
+      closeCancelModal();
+    } catch (e) {
+      alert(e?.response?.data?.detail || 'Failed to cancel booking');
+    }
+  };
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -236,15 +280,8 @@ const BookingsPageContent = () => {
     }
   };
 
-  const deleteBooking = async (id) => {
-    if (!confirm('Are you sure you want to delete this booking?')) return;
-    try {
-      await API.post(`bookings/${id}/cancel/`);
-      await loadBookings();
-      showToast('Booking deleted successfully!', 'success');
-    } catch (e) {
-      alert(e?.response?.data?.detail || 'Failed to delete booking');
-    }
+  const deleteBooking = (id) => {
+    openCancelModal(id);
   };
 
   const viewDetails = (id) => {
@@ -408,6 +445,63 @@ const BookingsPageContent = () => {
                 onClick={confirmPayment}
               >
                 {confirmingPay ? 'Confirming...' : "I've sent the money"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Reason Modal */}
+      {showCancelModal && (
+        <div style={toPlainStyle(styles.cancelModalOverlay)} onClick={closeCancelModal}>
+          <div style={toPlainStyle(styles.cancelModalCard)} onClick={(e) => e.stopPropagation()}>
+            <div style={toPlainStyle(styles.cancelModalHeader)}>
+              <h3 style={toPlainStyle(styles.cancelModalTitle)}>Cancel Booking</h3>
+              <button type="button" style={toPlainStyle(styles.cancelModalClose)} onClick={closeCancelModal}>
+                ×
+              </button>
+            </div>
+            <p style={toPlainStyle(styles.cancelModalSubtitle)}>Please select a reason for cancellation</p>
+
+            <div style={toPlainStyle(styles.cancelModalContent)}>
+              <select
+                style={toPlainStyle(styles.cancelModalSelect)}
+                value={selectedCancelReason}
+                onChange={(e) => setSelectedCancelReason(e.target.value)}
+              >
+                <option value="">Select a reason</option>
+                {CANCEL_REASONS.map((reason) => (
+                  <option key={reason} value={reason}>{reason}</option>
+                ))}
+              </select>
+
+              {selectedCancelReason === 'Other' && (
+                <textarea
+                  style={toPlainStyle(styles.cancelModalTextarea)}
+                  placeholder="Please specify the reason..."
+                  value={customCancelReason}
+                  onChange={(e) => setCustomCancelReason(e.target.value)}
+                  rows={4}
+                  maxLength={500}
+                />
+              )}
+            </div>
+
+            <div style={toPlainStyle(styles.cancelModalActions)}>
+              <button
+                type="button"
+                style={toPlainStyle(styles.cancelModalBtnSecondary)}
+                onClick={closeCancelModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                style={toPlainStyle(styles.cancelModalBtnPrimary)}
+                onClick={handleCancelConfirm}
+                disabled={!selectedCancelReason || (selectedCancelReason === 'Other' && !customCancelReason.trim())}
+              >
+                Confirm Cancellation
               </button>
             </div>
           </div>
@@ -671,6 +765,109 @@ const styles = {
     borderRadius: 10,
     border: 'none',
     fontSize: 13,
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+
+  // Cancel Reason Modal Styles
+  cancelModalOverlay: {
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+    zIndex: 1000,
+  },
+  cancelModalCard: {
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    padding: 24,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '85vh',
+    overflow: 'auto',
+  },
+  cancelModalHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  cancelModalTitle: {
+    fontSize: 20,
+    fontWeight: 800,
+    color: '#f8fafc',
+    margin: 0,
+  },
+  cancelModalClose: {
+    background: 'none',
+    border: 'none',
+    color: '#94a3b8',
+    fontSize: 24,
+    cursor: 'pointer',
+    lineHeight: 1,
+    padding: 0,
+  },
+  cancelModalSubtitle: {
+    fontSize: 14,
+    color: '#94a3b8',
+    marginBottom: 20,
+    lineHeight: 1.5,
+  },
+  cancelModalContent: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16,
+    marginBottom: 24,
+  },
+  cancelModalSelect: {
+    backgroundColor: '#1e293b',
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    borderRadius: 10,
+    padding: '12px 14px',
+    color: '#f8fafc',
+    fontSize: 14,
+    cursor: 'pointer',
+    outline: 'none',
+  },
+  cancelModalTextarea: {
+    backgroundColor: '#1e293b',
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    borderRadius: 10,
+    padding: 12,
+    color: '#f8fafc',
+    fontSize: 14,
+    fontFamily: 'inherit',
+    resize: 'vertical',
+    minHeight: 100,
+    outline: 'none',
+  },
+  cancelModalActions: {
+    display: 'flex',
+    gap: 12,
+  },
+  cancelModalBtnSecondary: {
+    flex: 1,
+    backgroundColor: '#1e293b',
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    color: '#f8fafc',
+    padding: '12px 16px',
+    borderRadius: 10,
+    fontSize: 14,
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  cancelModalBtnPrimary: {
+    flex: 1,
+    backgroundColor: '#ef4444',
+    border: 'none',
+    color: '#ffffff',
+    padding: '12px 16px',
+    borderRadius: 10,
+    fontSize: 14,
     fontWeight: 700,
     cursor: 'pointer',
   },
