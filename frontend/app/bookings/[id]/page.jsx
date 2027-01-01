@@ -188,7 +188,11 @@ export default function BookingDetailPage() {
   const isCustomer = Boolean(user && String(customerId) === String(user.id));
   const isProvider = Boolean(user && (user.role === 'PROVIDER' || user.is_provider) && String(providerUserId) === String(user.id));
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
-  const booking_chat_allowed = booking?.booking_chat_allowed ?? (booking?.customer_is_paid || booking?.provider_is_paid || false);
+  const booking_chat_allowed =
+    booking?.can_chat ??
+    booking?.booking_chat_allowed ??
+    (String(booking?.payment_status || '').toUpperCase() === 'CONFIRMED' &&
+      String(booking?.status || '').toUpperCase() !== 'COMPLETED');
   const statusInfo = STATUS_STYLES[status] || {
     bg: 'rgba(148, 163, 184, 0.16)',
     fg: '#cbd5e1',

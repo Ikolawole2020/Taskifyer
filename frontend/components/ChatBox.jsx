@@ -7,11 +7,20 @@ export default function ChatBox({ roomId }) {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [canChat, setCanChat] = useState(null); // null = checking, true/false = resolved
+  const [sendError, setSendError] = useState('');
 
   // A room is only usable once the customer's payment has been confirmed.
+  // Fall back to payment_status for deployments that predate can_chat.
   useEffect(() => {
     API.get(`/chat-rooms/${roomId}/`)
-      .then((res) => setCanChat(!!res.data.can_chat))
+      .then((res) => {
+        const data = res.data || {};
+        const allowed =
+          data.can_chat ??
+          data.booking_chat_allowed ??
+          (String(data.payment_status || '').toUpperCase() === 'CONFIRMED');
+        setCanChat(!!allowed);
+      })
       .catch(() => setCanChat(false));
   }, [roomId]);
 
@@ -42,6 +51,7 @@ export default function ChatBox({ roomId }) {
     e.preventDefault();
     if (canChat !== true || !newMessage.trim()) return;
 
+    setSendError('');
     try {
       const response = await API.post('/messages/', {
         room: roomId,
@@ -51,6 +61,11 @@ export default function ChatBox({ roomId }) {
       setNewMessage('');
     } catch (error) {
       console.error('Failed to send message', error);
+      setSendError(
+        error?.response?.data?.detail ||
+          error?.response?.data?.error ||
+          'Failed to send message. Please try again.'
+      );
     }
   };
 
@@ -90,6 +105,10 @@ export default function ChatBox({ roomId }) {
               ))
             )}
           </div>
+
+          {sendError ? (
+            <p className="text-red-400 text-xs mb-2">{sendError}</p>
+          ) : null}
 
           <form onSubmit={handleSend} className="flex gap-2 pt-2 border-t border-slate-800">
             <input
