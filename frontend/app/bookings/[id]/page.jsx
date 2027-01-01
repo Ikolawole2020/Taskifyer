@@ -25,6 +25,7 @@ export default function BookingDetailPage() {
   const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [messageInput, setMessageInput] = useState('');
+  const [messages, setMessages] = useState([]);
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ show: true, message, type });
@@ -33,24 +34,50 @@ export default function BookingDetailPage() {
     }, 4000);
   }, []);
 
+  const fetchMessages = useCallback(async (roomId) => {
+    if (!roomId) {
+      setMessages([]);
+      return;
+    }
+    try {
+      // BookingSerializer does not include messages; the messages endpoint is
+      // the authoritative source and enforces chat access on the backend.
+      const res = await API.get('messages/', { params: { room: roomId } });
+      setMessages(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      // Leave the last known messages intact on a transient polling failure.
+    }
+  }, []);
+
   const fetchBooking = useCallback(async (showLoading = true) => {
     if (!id) return;
     if (showLoading) setLoading(true);
     try {
       const res = await API.get(`/bookings/${id}/`);
-      setBooking(res?.data || null);
+      const data = res?.data || null;
+      setBooking(data);
+      await fetchMessages(data?.chat_room_id || data?.chat_room);
     } catch (error) {
       console.error('Error fetching booking:', error);
       setBooking(null);
+      setMessages([]);
       showToast('Failed to load booking details.', 'error');
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [showToast, id]);
+  }, [showToast, id, fetchMessages]);
 
   useEffect(() => {
     fetchBooking();
   }, [fetchBooking]);
+
+  // Poll for new messages so incoming replies appear without a manual refresh.
+  useEffect(() => {
+    const roomId = booking?.chat_room_id || booking?.chat_room;
+    if (!roomId) return;
+    const interval = setInterval(() => fetchMessages(roomId), 8000);
+    return () => clearInterval(interval);
+  }, [booking?.chat_room_id, booking?.chat_room, fetchMessages]);
 
   const handlePay = async () => {
     if (!booking || paying) return;
@@ -440,41 +467,43 @@ export default function BookingDetailPage() {
                     paddingRight: 8,
                   }}
                 >
-                  {booking.messages?.map((msg, i) => {
-                    const isMe = String(msg.sender_id || msg.sender) === String(user?.id);
-                    const side = isMe ? 'right' : 'left';
-                    const bg = isMe ? '#8b5cf6' : '#3b82f6';
-                    const fg = isMe ? '#ffffff' : '#f8fafc';
-                    return (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
-                          marginBottom: 8,
-                        }}
-                      >
-                        <div
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: '12px 12px 4px 12px',
-                            backgroundColor: bg,
-                            color: fg,
-                            fontSize: 13,
-                            lineHeight: 1.4,
-                            maxWidth: '80%',
-                          }}
-                        >
-                          {msg.content}
-                        </div>
-                      </div>
-                    );
-                  }) || (
+                  {messages.length === 0 ? (
                     <div
                       style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
                     >
                       No messages yet. Start the conversation!
                     </div>
+                  ) : (
+                    messages.map((msg) => {
+                      const isMe = String(msg.sender_id || msg.sender?.id || msg.sender) === String(user?.id);
+                      const side = isMe ? 'right' : 'left';
+                      const bg = isMe ? '#8b5cf6' : '#3b82f6';
+                      const fg = isMe ? '#ffffff' : '#f8fafc';
+                      return (
+                        <div
+                          key={msg.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
+                            marginBottom: 8,
+                          }}
+                        >
+                          <div
+                            style={{
+                              padding: '8px 12px',
+                              borderRadius: '12px 12px 4px 12px',
+                              backgroundColor: bg,
+                              color: fg,
+                              fontSize: 13,
+                              lineHeight: 1.4,
+                              maxWidth: '80%',
+                            }}
+                          >
+                            {msg.content}
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -503,9 +532,10 @@ export default function BookingDetailPage() {
                           sender: user?.id,
                         });
                         setMessageInput('');
-                        fetchBooking(false); // Background refresh
+                        fetchMessages(booking.chat_room_id); // Refresh thread immediately
                       } catch (err) {
-                        showToast('Failed to send message', 'error');
+                        const detail = err?.response?.data?.detail || err?.response?.data?.error || 'Failed to send message';
+                        showToast(detail, 'error');
                       }
                     }}
                     style={{
