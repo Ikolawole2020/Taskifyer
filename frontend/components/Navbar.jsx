@@ -114,6 +114,20 @@ export default function Navbar() {
                   <span>📅</span> Bookings
                 </Link>
 
+                <Link
+                  href="/faq"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/10 transition"
+                >
+                  <span>❓</span> FAQ
+                </Link>
+
+                <Link
+                  href="/about"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/10 transition"
+                >
+                  <span>ℹ️</span> About
+                </Link>
+
                 {/* NOTIFICATION BELL & DROPDOWN */}
                 <div className="relative" ref={dropdownRef}>
                   <button
@@ -257,6 +271,12 @@ export default function Navbar() {
 
                 <Link href="/bookings" onClick={closeMenu} className="flex items-center gap-2 px-4 py-3 text-slate-300 hover:bg-white/5 rounded-lg mx-2">
                   <span>📅</span> Bookings
+                </Link>
+                <Link href="/faq" onClick={closeMenu} className="flex items-center gap-2 px-4 py-3 text-slate-300 hover:bg-white/5 rounded-lg mx-2">
+                  <span>❓</span> FAQ
+                </Link>
+                <Link href="/about" onClick={closeMenu} className="flex items-center gap-2 px-4 py-3 text-slate-300 hover:bg-white/5 rounded-lg mx-2">
+                  <span>ℹ️</span> About
                 </Link>
                 <Link href="/notifications" onClick={closeMenu} className="flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-white/5 rounded-lg mx-2">
                   <span className="flex items-center gap-2"><span>🔔</span> Alerts</span>

@@ -188,11 +188,8 @@ export default function BookingDetailPage() {
   const isCustomer = Boolean(user && String(customerId) === String(user.id));
   const isProvider = Boolean(user && (user.role === 'PROVIDER' || user.is_provider) && String(providerUserId) === String(user.id));
   const status = String(booking.status || 'UNKNOWN').toUpperCase();
-  const booking_chat_allowed =
-    booking?.can_chat ??
-    booking?.booking_chat_allowed ??
-    (String(booking?.payment_status || '').toUpperCase() === 'CONFIRMED' &&
-      String(booking?.status || '').toUpperCase() !== 'COMPLETED');
+  // Chat is always open (no payment gating). Keep backend fields for reference only.
+  const booking_chat_allowed = true;
   const statusInfo = STATUS_STYLES[status] || {
     bg: 'rgba(148, 163, 184, 0.16)',
     fg: '#cbd5e1',
@@ -458,109 +455,123 @@ export default function BookingDetailPage() {
             <div style={{ fontSize: 12, textTransform: 'uppercase', color: '#8b5cf6', fontWeight: 600, marginBottom: 12 }}>
               Chat
             </div>
-            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
-              {booking_chat_allowed ? 'Messages unlocked — payment confirmed' : 'Messages locked — payment required'}
-            </div>
-            {booking_chat_allowed ? (
-              <>
-                <div
-                  style={{
-                    height: 200,
-                    overflowY: 'auto',
-                    marginBottom: 12,
-                    paddingRight: 8,
-                  }}
-                >
-                  {messages.length === 0 ? (
-                    <div
-                      style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
-                    >
-                      No messages yet. Start the conversation!
-                    </div>
-                  ) : (
-                    messages.map((msg) => {
-                      const isMe = String(msg.sender_id || msg.sender?.id || msg.sender) === String(user?.id);
-                      const side = isMe ? 'right' : 'left';
-                      const bg = isMe ? '#8b5cf6' : '#3b82f6';
-                      const fg = isMe ? '#ffffff' : '#f8fafc';
-                      return (
-                        <div
-                          key={msg.id}
-                          style={{
-                            display: 'flex',
-                            justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
-                            marginBottom: 8,
-                          }}
-                        >
-                          <div
-                            style={{
-                              padding: '8px 12px',
-                              borderRadius: '12px 12px 4px 12px',
-                              backgroundColor: bg,
-                              color: fg,
-                              fontSize: 13,
-                              lineHeight: 1.4,
-                              maxWidth: '80%',
-                            }}
-                          >
-                            {msg.content}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <input
-                    type="text"
-                    style={{
-                      flex: 1,
-                      padding: '8px 12px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      backgroundColor: 'rgba(30, 41, 59, 0.5)',
-                      color: '#f8fafc',
-                      fontSize: 13,
-                    }}
-                    placeholder="Type a message..."
-                    value={messageInput}
-                    onChange={(e) => setMessageInput(e.target.value)}
-                  />
-                  <button
-                    onClick={async () => {
-                      if (!messageInput.trim()) return;
-                      try {
-                        await API.post('messages/', {
-                          room: booking.chat_room_id,
-                          content: messageInput,
-                          sender: user?.id,
-                        });
-                        setMessageInput('');
-                        fetchMessages(booking.chat_room_id); // Refresh thread immediately
-                      } catch (err) {
-                        const detail = err?.response?.data?.detail || err?.response?.data?.error || 'Failed to send message';
-                        showToast(detail, 'error');
-                      }
-                    }}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '12px',
-                      border: '1px solid #8b5cf6',
-                      backgroundColor: '#8b5cf6',
-                      color: '#f8fafc',
-                      fontSize: 13,
-                      fontWeight: 600,
-                    }}
-                  >
-                    Send
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '20px 0', color: '#94a3b8', fontSize: 13 }}>
-                🔒 Chat is locked until payment is confirmed.
+
+            {/* Caution Banner - Always visible */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 14px',
+                marginBottom: 14,
+                borderRadius: 10,
+                backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                fontSize: 12,
+                color: '#fbbf24',
+              }}
+            >
+              <span style={{ fontSize: 16 }}>⚠️</span>
+              <div style={{ flex: 1, lineHeight: 1.5 }}>
+                <strong>Stay safe on Taskifyer</strong> — Never pay or communicate outside the platform.
+                <br />
+                We don't support off-platform transactions. If someone asks you to pay directly,
+                <strong>report them immediately</strong>.
               </div>
-            )}
+            </div>
+
+            <div
+              style={{
+                height: 200,
+                overflowY: 'auto',
+                marginBottom: 12,
+                paddingRight: 8,
+              }}
+            >
+              {messages.length === 0 ? (
+                <div
+                  style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, margin: '10px 0' }}
+                >
+                  No messages yet. Start the conversation!
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const isMe = String(msg.sender_id || msg.sender?.id || msg.sender) === String(user?.id);
+                  const side = isMe ? 'right' : 'left';
+                  const bg = isMe ? '#8b5cf6' : '#3b82f6';
+                  const fg = isMe ? '#ffffff' : '#f8fafc';
+                  return (
+                    <div
+                      key={msg.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: side === 'right' ? 'flex-end' : 'flex-start',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: '12px 12px 4px 12px',
+                          backgroundColor: bg,
+                          color: fg,
+                          fontSize: 13,
+                          lineHeight: 1.4,
+                          maxWidth: '80%',
+                        }}
+                      >
+                        {msg.content}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <input
+                type="text"
+                style={{
+                  flex: 1,
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                  color: '#f8fafc',
+                  fontSize: 13,
+                }}
+                placeholder="Type a message..."
+                value={messageInput}
+                onChange={(e) => setMessageInput(e.target.value)}
+              />
+              <button
+                onClick={async () => {
+                  if (!messageInput.trim()) return;
+                  try {
+                    await API.post('messages/', {
+                      room: booking.chat_room_id,
+                      content: messageInput,
+                      sender: user?.id,
+                    });
+                    setMessageInput('');
+                    fetchMessages(booking.chat_room_id); // Refresh thread immediately
+                  } catch (err) {
+                    const detail = err?.response?.data?.detail || err?.response?.data?.error || 'Failed to send message';
+                    showToast(detail, 'error');
+                  }
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid #8b5cf6',
+                  backgroundColor: '#8b5cf6',
+                  color: '#f8fafc',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                Send
+              </button>
+            </div>
           </div>
         )}
 
