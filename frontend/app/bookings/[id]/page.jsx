@@ -501,14 +501,12 @@ export default function BookingDetailPage() {
                           room: booking.chat_room_id,
                           content: messageInput,
                           sender: user?.id,
-                        })
-                        .then(() => {
-                          setMessageInput('');
-                          fetchBooking(false); // Background refresh
-                        })
-                        .catch((err) => {
-                          showToast('Failed to send message', 'error');
                         });
+                        setMessageInput('');
+                        fetchBooking(false); // Background refresh
+                      } catch (err) {
+                        showToast('Failed to send message', 'error');
+                      }
                     }}
                     style={{
                       padding: '8px 16px',
